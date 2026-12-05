@@ -30,11 +30,8 @@ MANDATORY_TESTS = [
         "name": "Frequency (Monobit) Test",
         "short": "Checks whether the numbers of 0s and 1s are approximately balanced.",
         "detail": (
-            "The Frequency (Monobit) Test examines the proportion of ones and "
-            "zeros in the entire bit sequence. A sequence with a large imbalance "
-            "may indicate bias. Passing this test does not prove that a sequence "
-            "is random; it only means this particular check did not find a "
-            "statistically unusual imbalance."
+            "This test identifies the number of zeros and the number of ones in a given bitstream. "
+            "A non-random number will not have roughly the same number of zeros and ones."
         ),
         "metric": "ones",
     },
@@ -42,66 +39,136 @@ MANDATORY_TESTS = [
         "name": "Runs Test",
         "short": "Checks the number of uninterrupted runs of identical bits.",
         "detail": (
-            "A run is a maximal sequence of consecutive identical bits. For "
-            "example, 0011100 contains three runs: 00, 111, and 00. Too many or "
-            "too few runs can indicate that bits switch values at an unusual rate."
+            "This test counts the instances of consecutive ones (one runs) and consecutive zeros (zero runs) "
+            "A non-random number will have a bitstream that is oscillating (switching values) too quickly "
+            "Graph the number of runs per each run length and calculate graph’s p-value.  A random result requires a p-value over 0.01 "
         ),
         "metric": "runs",
     },
     {
-        "name": "Longest Run of Ones",
-        "short": "Looks for unusually long stretches of consecutive 1 bits.",
+        "name": "Discrete Fourier Transform Spectral Test ",
+        "short": "Looks for repetitive patterns.",
         "detail": (
-            "This test measures the longest run of ones in a sequence (the full "
-            "NIST test uses block-based categories). An unusually long run can "
-            "be a sign of structure or bias. This app reports the longest run "
-            "as an educational diagnostic rather than a full NIST p-value."
-        ),
-        "metric": "longest",
+            "This test detects repetitive patterns by converting bitstream to frequency graph. "
+            "A non-random result will have patterns of bits that repeat regularly which creates spikes in the graph. "
+            "This test transforms bitstream to a string of -1s and 1s, performs a DFT on that string of data, "
+            "then uses P-values to determine how unusual the DFT’s magnitudes are since patterns "
+            "occurring at regular intervals will appear as peaks in DFT spectrum"),
+        "metric": "DFT",
     },
     {
-        "name": "Block Frequency Test",
-        "short": "Checks the balance of ones within smaller blocks.",
+        "name": "Linear Complexity Test",
+        "short": "Determines the length of the LFSR required to generate the PRNG.",
         "detail": (
-            "The sequence is divided into equal-sized blocks and the fraction "
-            "of ones is calculated in each block. This can reveal local bias "
-            "that may be hidden by a balanced overall count."
+            "This tests determine the length of an LFSR required to characterize a random number. "
+            "A non-random result will have an LFSR that is too short which implies high-level repetition in the bitstream. "
         ),
-        "metric": "blocks",
+        "metric": "LFSR",
     },
     {
-        "name": "Serial / Pattern Test",
+        "name": "Serial Test",
         "short": "Looks at the distribution of short bit patterns.",
         "detail": (
-            "Short patterns such as 00, 01, 10, and 11 are counted. If some "
-            "patterns occur much more or less often than expected, the sequence "
-            "may contain detectable structure. This simplified version counts "
-            "overlapping pairs."
+            "This test determines the frequency of all possible overlapping patterns. Patterns are short strings of numbers such as 000, 001, 101, etc. "
+            "There are expected to be reoccurring patterns, especially of short bit lengths, "
+            "but they should occur at expected frequencies (checked using P-values). This test "
+            "directly counts patterns (unlike the DFT test). A non-random result should have sufficiently large p-values."
         ),
-        "metric": "pairs",
+        "metric": "patterns",
     },
 ]
 
 OPTIONAL_TESTS = [
-    ("Poker Test", "Counts fixed-length patterns and compares how evenly they occur."),
-    ("Cumulative Sums Test", "Tracks the cumulative walk formed by mapping 1 to +1 and 0 to -1."),
-    ("Approximate Entropy", "Compares the frequency of overlapping patterns of adjacent lengths."),
-    ("Linear Complexity", "Estimates the length of a shortest LFSR that can reproduce blocks."),
-    ("Maurer's Universal Test", "Uses repeated pattern distances to look for compressible structure."),
-    ("Random Excursions", "Studies visits to states in a cumulative-sum random walk."),
+    {
+        "name": "Random Binary Matrix",
+        "short": "Determines dependencies amoung bit substrings.",
+        "detail": (
+            "This test determines if there are dependencies between bit substrings because "
+            "a non-random number will have linear dependencies between fixed length substrings. "
+            "Substrings of the random number are used to assemble a matrix, and the bottom rows of the "
+            "resulting matrix must not be dependent on the rows above them."),
+        "metric": "matrix",
+    },
+    {
+        "name": "Overlapping/Periodic Template Matching Test",
+        "short": "Looks for instances of a specific string.",
+        "detail": (
+            "This test determines number of potentially overlapping, occurrences of a specific string where overlapping "
+            "occurrences means two occurrences of a string can use overlapping bits (e.g. 101 occurs twice in 10101 but the middle 1 is shared). " 
+            "The number of expected occurrences is dependent on the pattern length, and "
+            "a non-random number must have a statistically expected number of pattern occurrences."
+        ),
+        "metric": "templates",
+    },
+    {
+        "name": "Maurer’s Universal Statistical Test",
+        "short": "Determines if random number is repetative.",
+        "detail": (
+            "This test analyzed the number of bits between matching patterns to determine if a sequence can be compressed. "
+            "It measures how quickly blocks repeat, similar to the serial test but without overlapping windows. "
+            "A non-random number will be significantly compressible so can be represented by fewer bits than is currently presented"),
+        "metric": "repetitions",
+    },
+    {
+        "name": "Approximate Entropy Test",
+        "short": "Determines the entropy of a random number.",
+        "detail": (
+            "This test determines the frequency of overlapping m-bit patterns and compares them to the frequency of overlapping patterns of adjacent lengths (m+1) "
+            "A non-random number will have m-bit and m+1-bit pattern frequency comparisons that fall outside of an expected result"),
+        "metric": "Entropy",
+    },
+    {
+        "name": "Cumulative Sum Test",
+        "short": "Looks at the distance of walks away from zero in random numbers.",
+        "detail": (
+            "This test determines the maximum distance from zero a partial sequence gets if 1s add 1 to the walk distance and 0s subtract 1 "
+            "e.g. 110001111 will have a maximum walk of 3 (1 + 1 – 1 – 1 – 1 + 1 + 1 + 1 + 1 = 3). "
+            "It checks for running excesses of ones or zeros since long runs would increase walk distance since "
+            "a non-random number will have a cumulative sum that is not close to zero."),
+        "metric": "walk length",
+    },
+    {
+        "name": "Random Excursion Test",
+        "short": "Looks at the frequnecy of walk distances in random numbers.",
+        "detail": (
+            "This test determines the frequency of particular walk levels (cumulative sum results between each sum of zero). "
+            "A non-random number will have frequencies of specific walk levels that fall outside the expectations for random numbers."),
+        "metric": "walk frequency",
+    },
 ]
 
 PYTHON_CASES = [
     {
-        "name": "Python Mersenne Twister",
-        "generator": "Python's random module uses the Mersenne Twister (MT19937) PRNG by default. It has a large period and is designed for simulation, but it is not cryptographically secure.",
-        "code": """import random
+        "name": "Markov Chain",
+        "generator": "A Markov chain is a mathematical matrix model that moves between multiple states as a function of time. Here it is combined with a linear congruential generator (LCG) to generate semi-random transition choice that determine the next state of the Markov chain matrix.",
+        "code": """import math
 
-# Reproducible pseudorandom values
-random.seed(2026)
-values = [random.getrandbits(1) for _ in range(256)]
-bitstream = ''.join(map(str, values))
-print(bitstream)
+def flawed_bits(n_bits=1_000_000, seed=0):
+
+    if n_bits < 0:
+        raise ValueError("Number of bits must be non-negative")
+
+    state = 0
+    choice_state = seed & 0xFFFFFFFF
+
+    for _ in range(n_bits):
+        #Pseudorandom driver that determines Markov state transitions
+        choice_state = (
+            1664525 * choice_state + 1013904223
+        ) & 0xFFFFFFFF
+
+        if state == 0:
+            if choice_state < (1 << 30):
+                state = 1
+        else:
+            if choice_state < (1 << 31):
+                state = 0
+
+        yield state
+
+
+bits = ''.join(map(str, flawed_bits()))
+print(bits)
 """,
     },
     {
