@@ -303,83 +303,179 @@ print(bits)
 
 OPTIONAL_PYTHON_CASES = [
     {
-        "name": "Python SystemRandom",
-        "generator": "random.SystemRandom obtains random values from the operating system rather than Python's deterministic Mersenne Twister state. It is useful when OS-backed randomness is desired.",
-        "code": """import random
+        "name": "LCG",
+        "generator": "This LCG repeatedly updates an internal state using the current state, a multiplier, an incrementing value, and a modulus that determines the number of state bits. The function used is s_t+1 = (a * s_t + c) mod m where s_t is the current state, a is the multiplier, c is the incrementor, and m is the modulus.",
+        "code": """import math
 
-rng = random.SystemRandom()
-bits = ''.join(str(rng.getrandbits(1)) for _ in range(512))
+def flawed_bits(n_matrices=1000, seed=42):
+
+    state = seed & 0xFFFFFFFF
+    bits = []
+
+    for _ in range(n_matrices):
+        rows = []
+        
+        for _ in range(16):
+            state = (1664525 * state + 1013904223) & 0xFFFFFFFF
+            rows.append(state)
+
+        for i in range(16):
+            rows.append(rows[i] ^ rows[(i + 1) % 16])
+
+        for row in rows:
+            for shift in range(31, -1, -1):
+                bits.append(str((row >> shift) & 1))
+
+    return "".join(bits)[:1_000_000]
+
+bits = flawed_bits()
 print(bits)
 """,
     },
     {
-        "name": "Middle-Square Generator",
-        "generator": "The middle-square method squares its current state and extracts middle digits for the next state. It is historically important but often falls into short cycles or zero states.",
-        "code": """def middle_square(seed, count):
-    state = seed % 10000
-    bits = []
-    for _ in range(count):
-        square = state * state
-        state = (square // 100) % 10000
-        bits.append(str(state & 1))
-    return ''.join(bits)
+        "name": "IBM's RANDU",
+        "generator": "IBM implemented a multiplicative LCG as their PRNG 'RANDU'.",
+        "code": """def flawed_bits(n_bits=1_000_000):
+    
+    if n_bits < 0:
+        raise ValueError("Number of bits must be non-negative")
 
-print(middle_square(6759, 256))
-""",
-    },
-    {
-        "name": "Park-Miller Minimal Standard",
-        "generator": "The Park-Miller generator is a multiplicative linear congruential generator with carefully selected parameters. It is compact and reproducible, but remains a deterministic, non-cryptographic PRNG.",
-        "code": """def park_miller(seed, count):
-    state = seed % 2147483647
-    bits = []
-    for _ in range(count):
-        state = (16807 * state) % 2147483647
-        bits.append(str(state & 1))
-    return ''.join(bits)
+    state = 1
+    chunks = []
 
-print(park_miller(12345, 256))
-""",
-    },
-    {
-        "name": "Additive Fibonacci Generator",
-        "generator": "An additive lagged-Fibonacci generator combines earlier state values to create new values. Its quality depends on the lags, arithmetic, and initialization; it is not a cryptographic generator.",
-        "code": """def additive_fibonacci(seed, count):
-    state = [(seed + i * 7919) % 256 for i in range(17)]
-    bits = []
-    for i in range(count):
-        value = (state[-17] + state[-5]) % 256
-        state.append(value)
-        bits.append(str(value & 1))
-    return ''.join(bits)
+    for _ in range((n_bits + 7) // 8):
+        state = (65539 * state) & 0x7FFFFFFF
+        chunks.append(format(state & 0xFF, "08b"))
 
-print(additive_fibonacci(37, 256))
-""",
-    },
-    {
-        "name": "Python Random Float Conversion",
-        "generator": "This example uses random.random(), which returns a floating-point value in [0, 1). Comparing each value with 0.5 converts it into a bit, illustrating how a sampling rule affects the resulting sequence.",
-        "code": """import random
+    return "".join(chunks)[:n_bits]
 
-random.seed(2026)
-bits = ''.join(
-    '1' if random.random() >= 0.5 else '0'
-    for _ in range(512)
-)
+bits = flawed_bits()
 print(bits)
 """,
     },
     {
-        "name": "Seeded Byte Generator",
-        "generator": "This example generates bytes from a seeded PRNG and expands each byte into eight bits. It highlights the distinction between byte-oriented output and bit-oriented analysis.",
-        "code": """import random
+        "name": "LCG for Maurer's",
+                "generator": "This LCG repeatedly updates an internal state using the current state, a multiplier, an incrementing value, and a modulus that determines the number of state bits. The function used is s_t+1 = (a * s_t + c) mod m where s_t is the current state, a is the multiplier, c is the incrementor, and m is the modulus.",
+                "code": """import math
+        
+    def flawed_bits(n_bits=1_000_000, seed=1):
 
-random.seed(8675309)
-data = bytes(random.getrandbits(8) for _ in range(64))
-bitstream = ''.join(f'{byte:08b}' for byte in data)
-print(bitstream)
+        if n_bits < 0:
+            raise ValueError("Number of bits must be non-negative")
+
+        state = seed & 0xFFFFFFFF
+        bits = []
+
+        for _ in range(n_bits):
+            state = (1664525 * state + 1013904223) & 0xFFFFFFFF
+            bits.append(str(state & 1))
+
+
+        return "".join(bits)
+
+    bits = flawed_bits()
+        print(bits)
 """,
     },
+    {
+        "name": "Markov Chain for Approximate Entropy",
+        "generator": "A Markov chain is a mathematical matrix model that moves between multiple states as a function of time. Here it is combined with a linear congruential generator (LCG) to generate semi-random transition choice that determine the next state of the Markov chain matrix.",
+        "code": """import hashlib
+import math
+
+def flawed_bits(n_bits=1_000_000, seed=b"markov-demo-1"):
+    if n_bits < 0:
+        raise ValueError("Number of bits must be non-negative")
+    if not isinstance(seed, bytes):
+        raise TypeError("Seed must be in byte")
+
+    choices = hashlib.shake_256(seed).digest(n_bits + 1)
+    state = choices[0] & 1
+    bits = []
+
+    for choice in choices[1:]:
+        bits.append(str(state))
+        if choice < 16:
+            state ^= 1
+
+    return "".join(bits)
+
+
+bits = flawed_bits()
+print(bits)
+""",
+    },
+    {
+        "name": "Micali-Schnorr Generator",
+        "generator": "This generator performs a modulus of the current state on two primes as demonstrates by the equation y = s^13mod(PQ).",
+        "code": """import math
+
+
+#Mirsenne primes
+P = (1 << 521) - 1
+Q = (1 << 607) - 1
+MODULUS = P * Q
+E = 13
+N = MODULUS.bit_length()
+K = N * (E - 2) // E 
+R = N - K
+SEED = (1 << (R - 1)) | 0x123456789ABCDEF0123456789ABCDEF
+
+
+def flawed_bits(n_bits=1_000_000, seed=SEED):
+
+    if n_bits < 0:
+        raise ValueError("Number of bits must be non-negative")
+    if not 0  < seed < (1 << R):
+        raise ValueError(f"Seed must be a nonzero {R}-bit integer")
+    if math.gcd(E, (P-1) * (Q-1)) != 1 or 80 * E >= N:
+        raise ValueError("Invalid demonstration parameters")
+
+    state = seed
+    chunks = []
+
+    for _ in range((n_bits + K - 1) // K):
+        y = pow(state, E, MODULUS)
+        state = y >> K
+        output = state
+        chunks.append(format(output, f"0{K}b"))
+
+    return "".join(chunks)[:n_bits]
+
+
+
+bits = flawed_bits()
+print(bits)
+""",
+    },
+    {
+            "name": "32-bit XORShift for Random Excursions",
+            "generator": "A 32-bit XORShift shifts a 32-bit seed-based value multiple times by differing quantities to generate a semi-random output.",
+            "code": """import math
+    
+def flawed_bits(n_bits=1_000_000, seed=1):
+
+    if n_bits < 0 or n_bits % 2:
+        raise ValueError("Number of bits must be a nonnegative even integer")
+    if not 0 < seed < (1 << 32):
+        raise ValueError("Seed must be a nonzero 32-bit integer")
+
+    state = seed
+    pairs = []
+
+    for _ in range(n_bits // 2):
+        state ^= (state << 13) & 0xFFFFFFFF
+        state ^= state >> 17
+        state ^= (state << 5) & 0xFFFFFFFF
+        pairs.append("10" if state & 1 else "01")
+
+    return "".join(pairs)
+
+
+bits = flawed_bits()
+    print(bits)
+    """,
+        },
 ]
 
 
