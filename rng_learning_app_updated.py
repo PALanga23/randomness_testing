@@ -695,6 +695,12 @@ class RNGApp:
             self.label(card, desc, bg=self.PANEL, fg=self.MUTED, wraplength=300, justify="left").pack(anchor="w", pady=(10, 20), fill="x")
             self.button(card,"Select this path  →", lambda c=choice: self.start_path(c), primary=True).pack(anchor="w")
         self.button(body, "Back", self.show_nist).pack(anchor="w", pady=10)
+        self.button(
+            body,
+            "Skip to optional bitstream analysis  →",
+            self.skip_to_optional_bitstream,
+            primary=True
+        ).pack(anchor="e", pady=10)
 
     def start_path(self, choice):
         self.path_choice = choice
@@ -715,6 +721,29 @@ class RNGApp:
             text.insert("1.0", existing)
         return text
 
+    def add_optional_response_box(self, parent, name):
+        self.label(
+            parent,
+            "Your response",
+            font=self.heading_font
+        ).pack(anchor="w", pady=(12, 5))
+
+        response = tk.Text(
+            parent,
+            height=6,
+            wrap="word",
+            bg="#0b1320",
+            fg=self.TEXT,
+            insertbackground=self.TEXT,
+            relief="flat",
+            padx=12,
+            pady=10,
+            font=("Segoe UI", 10)
+        )
+        response.pack(fill="x", pady=5)
+
+        return response
+
     def save_response(self, test_name, widget):
         value = widget.get("1.0", "end").strip()
         found = False
@@ -725,6 +754,24 @@ class RNGApp:
                 break
         if not found:
             self.responses.append({"test": test_name, "response": value})
+
+    def submit_optional_response(self, name, response):
+        answer = response.get("1.0", "end-1c").strip()
+
+        if not answer:
+            messagebox.showwarning(
+                "Empty response",
+                "Please enter an answer before submitting."
+            )
+            return
+
+        # Save the newly submitted answer
+        self.save_response(name, answer)
+
+        messagebox.showinfo(
+            "Response submitted",
+            "Your optional test response has been submitted successfully."
+        )
 
     def show_python_stage(self):
         self.clear()
@@ -899,6 +946,10 @@ class RNGApp:
         test = MANDATORY_TESTS[index]
         self.themed_popup(test["name"], test["detail"])
 
+    def explain_optional_test(self, index):
+        test = OPTIONAL_TESTS[index]
+        self.themed_popup(test["name"], test["detail"])
+
     def run_bit_test(self, stream=None):
         # Use the supplied bitstream, or select one from the hardcoded list
         if stream is None:
@@ -961,6 +1012,52 @@ class RNGApp:
         other = "bits" if self.path_choice == "python" else "python"
         self.start_path(other)
 
+    def skip_to_optional_bitstream(self):
+        """Allow users to bypass mandatory stages and go directly to optional bitstream tests."""
+
+        self.path_choice = "bits"
+        self.optional_mode = True
+        self.optional_index = 0
+
+        self.show_optional_stage()
+
+
+    def show_optional_complete(self):
+        self.clear()
+
+        self.header(
+            title="Optional analysis complete!",
+            subtitle="You have completed all six optional bitstream activities."
+        )
+
+        body = self.content_area()
+
+        card = self.panel(body, padx=26, pady=24)
+        card.pack(fill="x", pady=12)
+
+        self.label(
+            card,
+            "Well done! You have completed the required and optional analysis stages.",
+            font=self.heading_font
+        ).pack(anchor="w", pady=(0, 10))
+
+        self.label(
+            card,
+            f"You have saved {len(self.responses)} response entries during this session. "
+            "You can download all your observations or restart your analysis path.",
+            bg=self.PANEL,
+            fg=self.MUTED
+        ).pack(anchor="w", pady=(0, 20))
+
+        self.button(
+            card,
+            "Download all responses (.txt)",
+            self.download_responses,
+            primary=True
+        ).pack(fill="x", pady=6)
+
+        self.button(card, "Restart and choose the other path", self.restart_other).pack(fill="x", pady=5)
+
     def show_optional(self):
         """Start six optional stages matching the selected analysis path."""
         self.optional_index = 0
@@ -968,88 +1065,135 @@ class RNGApp:
 
     def show_optional_stage(self):
         self.clear()
-        total = 6
-        if self.path_choice == "python":
-            case = OPTIONAL_PYTHON_CASES[self.optional_index]
-            self.header(eyebrow=f"PYTHON CODE PATH  •  OPTIONAL STAGE {self.optional_index + 1} OF {total}",
-                        title=case["name"],
-                        subtitle="Inspect this additional generator example, download the code, and record your analysis.")
-            body = self.content_area()
-            card = self.panel(body, padx=22, pady=20)
-            card.pack(fill="x", pady=8)
-            self.label(card, "Generator overview", font=self.heading_font).pack(anchor="w")
-            self.label(card, case["generator"], bg=self.PANEL, fg=self.MUTED).pack(anchor="w", pady=(7, 14))
-            self.label(card, "Python example", font=self.heading_font).pack(anchor="w")
-            code_box = tk.Text(card, height=13, wrap="none", bg="#0b1320", fg="#b8e7df",
-                               insertbackground=self.TEXT, relief="flat", padx=12, pady=10,
-                               font=("Consolas", 10))
-            code_box.pack(fill="x", pady=(8, 8))
-            code_box.insert("1.0", case["code"])
-            code_box.configure(state="disabled")
-            self.button(card, "Download this .py sample",
-                        lambda: self.download_text(case["code"],
-                            case["name"].lower().replace(" ", "_") + ".py")).pack(anchor="w")
-            response = self.add_response_box(card, case["name"])
-            controls = tk.Frame(body, bg=self.BG)
-            controls.pack(fill="x", pady=15)
-            self.button(controls, "Save response",
-                        lambda: self.save_response(case["name"], response)).pack(side="left")
-            if self.optional_index > 0:
-                self.button(controls, "← Previous",
-                            self.previous_optional).pack(side="left", padx=8)
-            next_label = "Next optional example  →" if self.optional_index < 5 else "Finish optional tests  →"
-            self.button(controls, next_label,
-                        lambda: self.advance_optional(response, case["name"]),
-                        primary=True).pack(side="right")
-        else:
-            test = OPTIONAL_TESTS[self.optional_index]
-            name, description = test
-            self.header(eyebrow=f"BITSTREAM PATH  •  OPTIONAL TEST {self.optional_index + 1} OF {total}",
-                        title=name,
-                        subtitle="Read what this test investigates, run its educational demonstration, and record your interpretation.")
-            body = self.content_area()
-            card = self.panel(body, padx=22, pady=20)
-            card.pack(fill="x", pady=8)
-            self.label(card, "What does this test examine?", font=self.heading_font).pack(anchor="w")
-            self.label(card, description, bg=self.PANEL, fg=self.MUTED).pack(anchor="w", pady=(7, 12))
-            self.button(card, "Read test explanation",
-                        lambda n=name, d=description: self.themed_popup(n, d)).pack(anchor="w")
-            self.label(card, "Run this test on the current bitstream", font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(18, 5))
-            stream = self.bitstreams[self.stage_index]
-            self.optional_output = tk.Text(card, height=4, wrap="word", bg="#0b1320",
-                                           fg=self.TEXT, insertbackground=self.TEXT,
-                                           relief="flat", padx=12, pady=10,
-                                           font=("Segoe UI", 10), selectbackground="#365a80")
-            self.optional_output.pack(fill="x", pady=8)
-            self.optional_output.insert("1.0", "Select Run optional test to display the result. You can select and copy the result text.")
-            self.optional_output.configure(state="disabled")
-            self.button(card, "▶  RUN OPTIONAL TEST",
-                        lambda: self.run_optional_bit_test(stream, self.optional_index),
-                        primary=True).pack(anchor="w")
-            response = self.add_response_box(card, name)
-            controls = tk.Frame(body, bg=self.BG)
-            controls.pack(fill="x", pady=15)
-            self.button(controls, "Save response",
-                        lambda: self.save_response(name, response)).pack(side="left")
-            if self.optional_index > 0:
-                self.button(controls, "← Previous",
-                            self.previous_optional).pack(side="left", padx=8)
-            next_label = "Next optional test  →" if self.optional_index < 5 else "Finish optional tests  →"
-            self.button(controls, next_label,
-                        lambda: self.advance_optional(response, name),
-                        primary=True).pack(side="right")
+        if not hasattr(self, "optional_index"):
+            self.optional_index = 0
 
-    def previous_optional(self):
-        self.optional_index = max(0, self.optional_index - 1)
-        self.show_optional_stage()
+        optional_bitstream_files = [
+        "number_08.txt",
+        "number_07.txt",
+        "number_06.txt",
+        "number_01.txt",
+        "number_02.txt",
+        "number_09.txt"
+        ]
 
-    def advance_optional(self, response, name):
-        self.save_response(name, response)
+
+        with open(f"PseudorandomNumbers/optional_failing_numbers/{optional_bitstream_files[self.optional_index]}", "r") as file:
+            stream = file.read().strip()
+            
+        name = f"Bitstream {self.optional_index + 1}"
+        self.header(eyebrow=f"BITSTREAM PATH  •  OPTIONAL STAGE {self.optional_index + 1} OF 6",
+                    title=name, subtitle="Inspect the beginning of the sequence, download the complete stream, and run the test activities.")
+        body = self.content_area()
+        card = self.panel(body, padx=22, pady=18)
+        card.pack(fill="x", pady=8)
+        self.label(card, "First 100 bits", font=self.heading_font).pack(anchor="w")
+        preview = tk.Text(card, height=4, wrap="char", bg="#0b1320", fg="#b8e7df",
+                            relief="flat", padx=10, pady=2, font=("Consolas", 11))
+        preview.pack(fill="x", pady=2)
+        preview.insert("1.0", stream[:100])
+        preview.configure(state="disabled")
+        self.label(card, f"Full stream length: {len(stream):,} bits", bg=self.PANEL, fg=self.MUTED).pack(anchor="w")
+        self.button(card, "Download full bitstream (.txt)",
+                    lambda: self.download_text(stream, f"bitstream_{self.optional_index + 1}.txt")).pack(anchor="w", pady=8)
+
+        test_area = self.panel(card, padx=15, pady=14)
+        test_area.pack(fill="x", pady=(12, 5))
+        self.label(test_area, "Six optional tests", font=self.heading_font).pack(anchor="w", pady=(0, 8))
+        btnrow = tk.Frame(test_area, bg=self.PANEL)
+        btnrow.pack(fill="x")
+
+        for i, test in enumerate(OPTIONAL_TESTS):
+            btn = self.button(
+                btnrow,
+                f"{i+1}. {test['name']}",
+                lambda idx=i: self.explain_optional_test(idx)
+            )
+
+            btn.configure(
+                wraplength=130,
+                justify="center",
+                anchor="center"
+            )
+
+            btn.grid(
+                row=0,
+                column=i,
+                padx=5,
+                pady=3,
+                sticky="nsew"
+            )
+
+            btnrow.columnconfigure(i, weight=1, uniform="buttons")
+        runrow = tk.Frame(test_area, bg=self.PANEL)
+        runrow.pack(fill="x", anchor="w")
+        self.run_choice = tk.StringVar(value=OPTIONAL_TESTS[0]["name"])
+        menu = tk.OptionMenu(runrow, self.run_choice, *[t["name"] for t in OPTIONAL_TESTS])
+        menu.configure(bg="#304765", fg=self.TEXT, activebackground=self.ACCENT2,
+                        activeforeground="#10202a", highlightthickness=1,
+                        highlightbackground=self.ACCENT2, relief="flat",
+                        font=("Segoe UI", 11, "bold"), padx=12, pady=7,
+                        indicatoron=True, width=28)
+        menu["menu"].configure(bg=self.PANEL2, fg=self.TEXT,
+                                activebackground=self.ACCENT2, activeforeground="#10202a",
+                                font=("Segoe UI", 10))
+        menu.pack(side="left", padx=(0, 10))
+        self.button(runrow, "▶  RUN SELECTED TEST", lambda: self.run_bit_test(stream),
+                    primary=True).pack(side="left")
+        tk.Label(test_area, text="TEST RESULT  •  Select and copy the text below",
+                    bg=self.PANEL, fg=self.ACCENT, font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(12, 4))
+        self.output_label = tk.Text(test_area, height=4, wrap="word", bg="#0b1320",
+                                    fg=self.TEXT, insertbackground=self.TEXT,
+                                    relief="flat", padx=12, pady=10,
+                                    font=("Segoe UI", 10), selectbackground="#365a80")
+        self.output_label.pack(fill="x", pady=(0, 8))
+        self.output_label.insert("1.0", "Choose a test from the drop-down menu, then select RUN SELECTED TEST.")
+        self.output_label.configure(state="disabled")
+        response = self.add_optional_response_box(card, name)
+        controls = tk.Frame(body, bg=self.BG)
+        controls.pack(fill="x", pady=15)
+        self.button(controls, "Save response", lambda: self.save_optional_response(name, response)).pack(side="left")
+        if self.optional_index > 0:
+            self.button(controls, "← Previous", self.previous_optional).pack(side="left", padx=8)
+        next_text = (
+            "Next optional test  →"
+            if self.optional_index < 5
+            else "Complete optional tests  →"
+        )
+
+        self.button(
+            controls,
+            next_text,
+            lambda: self.advance_optional(response),
+            primary=True
+        ).pack(side="right")
+
+    def advance_optional(self, response):
+        answer = response.get("1.0", "end-1c").strip()
+
+        if not answer:
+            messagebox.showwarning(
+                "Empty response",
+                "Please enter an answer before continuing."
+            )
+            return
+
+        self.save_response(
+            f"Optional Test {self.optional_index + 1}",
+            response
+        )
+
         if self.optional_index < 5:
             self.optional_index += 1
             self.show_optional_stage()
         else:
-            self.show_finish()
+            self.show_optional_complete()
+
+
+    def previous_optional(self):
+        if self.optional_index > 0:
+            self.optional_index -= 1
+            self.show_optional_stage()
 
     def run_optional_bit_test(self, stream, index):
         self.set_optional_output("Running optional test: [                    ] 0%", disabled=False)
