@@ -480,10 +480,7 @@ bits = flawed_bits()
 
 
 # Optional tests are shared by both paths.
-ALL_TESTS = MANDATORY_TESTS + [
-    {"name": name, "short": desc, "detail": desc, "metric": "optional"}
-    for name, desc in OPTIONAL_TESTS
-]
+ALL_TESTS = MANDATORY_TESTS + OPTIONAL_TESTS
 
 
 # ----------------------------- Main application -----------------------------
@@ -770,7 +767,19 @@ class RNGApp:
 
     def show_bit_stage(self):
         self.clear()
-        stream = self.bitstreams[self.stage_index]
+
+        bitstream_files = [
+        "number_04.txt",
+        "number_10.txt",
+        "number_03.txt",
+        "number_05.txt",
+        "number_11.txt"
+        ]
+
+
+        with open(f"PseudorandomNumbers/required_failing_numbers/{bitstream_files[self.stage_index]}", "r") as file:
+            stream = file.read().strip()
+            
         name = f"Bitstream {self.stage_index + 1}"
         self.header(eyebrow=f"BITSTREAM PATH  •  REQUIRED STAGE {self.stage_index + 1} OF 5",
                     title=name, subtitle="Inspect the beginning of the sequence, download the complete stream, and run the test activities.")
@@ -779,8 +788,8 @@ class RNGApp:
         card.pack(fill="x", pady=8)
         self.label(card, "First 100 bits", font=self.heading_font).pack(anchor="w")
         preview = tk.Text(card, height=4, wrap="char", bg="#0b1320", fg="#b8e7df",
-                          relief="flat", padx=10, pady=10, font=("Consolas", 11))
-        preview.pack(fill="x", pady=8)
+                          relief="flat", padx=10, pady=2, font=("Consolas", 11))
+        preview.pack(fill="x", pady=2)
         preview.insert("1.0", stream[:100])
         preview.configure(state="disabled")
         self.label(card, f"Full stream length: {len(stream):,} bits", bg=self.PANEL, fg=self.MUTED).pack(anchor="w")
@@ -792,11 +801,29 @@ class RNGApp:
         self.label(test_area, "Five required tests", font=self.heading_font).pack(anchor="w", pady=(0, 8))
         btnrow = tk.Frame(test_area, bg=self.PANEL)
         btnrow.pack(fill="x")
+
         for i, test in enumerate(MANDATORY_TESTS):
-            self.button(btnrow, f"{i+1}. {test['name']}",
-                        lambda idx=i: self.explain_test(idx)).pack(fill="x", pady=3)
-        self.label(test_area, "SELECT A TEST TO RUN", font=("Segoe UI", 11, "bold"),
-                   fg=self.ACCENT).pack(anchor="w", pady=(12, 5))
+            btn = self.button(
+                btnrow,
+                f"{i+1}. {test['name']}",
+                lambda idx=i: self.explain_test(idx)
+            )
+
+            btn.configure(
+                wraplength=130,
+                justify="center",
+                anchor="center"
+            )
+
+            btn.grid(
+                row=0,
+                column=i,
+                padx=5,
+                pady=3,
+                sticky="nsew"
+            )
+
+            btnrow.columnconfigure(i, weight=1, uniform="buttons")
         runrow = tk.Frame(test_area, bg=self.PANEL)
         runrow.pack(fill="x", anchor="w")
         self.run_choice = tk.StringVar(value=MANDATORY_TESTS[0]["name"])
@@ -873,9 +900,16 @@ class RNGApp:
     def run_bit_test(self, stream):
         name = self.run_choice.get()
         test = next(t for t in MANDATORY_TESTS if t["name"] == name)
-        self.set_test_output("Running test: [                    ] 0%")
-        self.root.update_idletasks()
-        self.animate_test(stream, test, 0)
+
+        try:
+            self.set_test_output(f"Running {name} on {len(stream):,} bits...")
+            self.root.update_idletasks()
+
+            result = self.calculate_test(stream, test["metric"])
+            self.set_test_output(result)
+
+        except Exception as e:
+            self.set_test_output(f"Test error: {e}")
 
     def animate_test(self, stream, test, progress):
         if progress < 100:
