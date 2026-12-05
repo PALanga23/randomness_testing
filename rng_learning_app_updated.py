@@ -22,6 +22,8 @@ import threading
 import secrets
 from pathlib import Path
 
+from nist_tests import run_test, format_result
+
 
 # ----------------------------- Test material -----------------------------
 
@@ -244,7 +246,7 @@ def flawed_bits(n_bits=1_000_000, seed=1):
     if n_bits < 0:
         raise ValueError("Number of bits must be non-negative")
     if not 0 < seed < (1 << 25):
-        raise ValueErorr("Seed must be a nonzero 25-bit integer")
+        raise ValueError("Seed must be a nonzero 25-bit integer")
 
     state = seed
     mask = (1 << 25) - 1
@@ -897,19 +899,30 @@ class RNGApp:
         test = MANDATORY_TESTS[index]
         self.themed_popup(test["name"], test["detail"])
 
-    def run_bit_test(self, stream):
+    def run_bit_test(self, stream=None):
+        # Use the supplied bitstream, or select one from the hardcoded list
+        if stream is None:
+            stream = self.bitstreams[self.stage_index]
+
+        if not stream:
+            self.set_test_output("No bitstream is available.")
+            return
+
         name = self.run_choice.get()
-        test = next(t for t in MANDATORY_TESTS if t["name"] == name)
 
         try:
-            self.set_test_output(f"Running {name} on {len(stream):,} bits...")
+            self.set_test_output(
+                f"Calculating {name} on {len(stream):,} bits..."
+            )
             self.root.update_idletasks()
 
-            result = self.calculate_test(stream, test["metric"])
-            self.set_test_output(result)
+            result = run_test(stream, name)
+            self.set_test_output(format_result(result))
 
-        except Exception as e:
-            self.set_test_output(f"Test error: {e}")
+        except Exception as exc:
+            self.set_test_output(
+                f"Test error: {type(exc).__name__}: {exc}"
+            )
 
     def animate_test(self, stream, test, progress):
         if progress < 100:
@@ -927,34 +940,6 @@ class RNGApp:
         self.output_label.insert("1.0", text)
         self.output_label.configure(state="disabled")
 
-    def calculate_test(self, bits, metric):
-        n = len(bits)
-        ones = bits.count("1")
-        zeros = n - ones
-        if metric == "ones":
-            ratio = ones / n
-            verdict = "near balance" if abs(ratio - 0.5) < 0.06 else "noticeable imbalance"
-            return f"Result: {ones:,} ones and {zeros:,} zeros ({ratio:.3f} ones fraction). This sample shows {verdict}. Educational diagnostic only; not an official NIST p-value."
-        if metric == "runs":
-            runs = 1 + sum(bits[i] != bits[i-1] for i in range(1, n))
-            expected = 1 + (2 * ones * zeros / n)
-            return f"Result: {runs:,} runs observed; a rough balance-based expectation is about {expected:,.1f}. Compare the values as a descriptive check, not a formal pass/fail."
-        if metric == "longest":
-            longest = max((len(x) for x in bits.split("0")), default=0)
-            return f"Result: longest run of ones = {longest} bit(s). The official NIST test uses block categories and a statistical reference distribution."
-        if metric == "blocks":
-            block_size = 64
-            fractions = [bits[i:i+block_size].count("1") / len(bits[i:i+block_size])
-                         for i in range(0, n, block_size) if bits[i:i+block_size]]
-            mean = sum(fractions) / len(fractions)
-            spread = math.sqrt(sum((x-mean)**2 for x in fractions) / len(fractions))
-            return f"Result: {len(fractions)} blocks of up to 64 bits; mean one-fraction = {mean:.3f}; standard deviation across blocks = {spread:.3f}."
-        if metric == "pairs":
-            pairs = {"00": 0, "01": 0, "10": 0, "11": 0}
-            for i in range(n - 1):
-                pairs[bits[i:i+2]] += 1
-            return "Overlapping pair counts: " + ", ".join(f"{k}: {v}" for k, v in pairs.items()) + ". Similar counts are not proof of randomness."
-        return "This optional activity is a concept demonstration; see its explanation."
 
     def show_checkpoint(self):
         self.clear()
