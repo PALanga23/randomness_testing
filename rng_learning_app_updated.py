@@ -171,19 +171,39 @@ bits = ''.join(map(str, flawed_bits()))
 print(bits)
 """,
     },
-    {
-        "name": "Linear Congruential Generator (LCG)",
-        "generator": "An LCG updates its state with X(n+1) = (aX(n) + c) mod m. It is simple and fast, but poor parameter choices can create visible patterns and correlations.",
-        "code": """def lcg(seed, count):
-    a, c, m = 1664525, 1013904223, 2**32
-    state = seed
-    output = []
-    for _ in range(count):
-        state = (a * state + c) % m
-        output.append(state & 1)
-    return ''.join(map(str, output))
 
-print(lcg(42, 256))
+
+    {
+        "name": "32-bit XORShift",
+        "generator": "A 32-bit XORShift shifts a 32-bit seed-based value multiple times by differing quantities to generate a semi-random output.",
+        "code": """import math
+
+def flawed_bits(n_bits=1_000_000, seed=42):
+
+    if n_bits < 100 or n_bits % 2:
+        raise ValueError("Number of bits must be an even integer greater than 100")
+
+    state = seed & 0xFFFFFFFF
+    if state == 0:
+        raise ValueError("Seed must be nonzero after masking to 32 bits")
+
+    bits = []
+
+    for _ in range(n_bits // 2):
+
+        state ^= (state << 13) & 0xFFFFFFFF
+        state ^= state >> 17
+        state ^= (state << 5) & 0xFFFFFFFF
+
+        first = state & 1
+
+        bits.extend([str(first), str(1 - first)])
+
+    return "".join(bits)
+
+
+bits = flawed_bits()
+print(bits)
 """,
     },
     {
