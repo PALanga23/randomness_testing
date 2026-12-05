@@ -206,44 +206,95 @@ bits = flawed_bits()
 print(bits)
 """,
     },
-    {
-        "name": "Xorshift32",
-        "generator": "Xorshift generators use XOR and bit-shift operations to transform a state. Xorshift32 is compact and fast, but its output is not suitable for cryptographic use.",
-        "code": """def xorshift32(seed, count):
-    x = seed & 0xFFFFFFFF
-    bits = []
-    for _ in range(count):
-        x ^= (x << 13) & 0xFFFFFFFF
-        x ^= x >> 17
-        x ^= (x << 5) & 0xFFFFFFFF
-        bits.append(str(x & 1))
-    return ''.join(bits)
 
-print(xorshift32(2463534242, 256))
+
+    {
+        "name": "Biased Linear Congruential Generator (LCG)",
+        "generator": "This biased LCG repeatedly updates an internal state using the current state, a multiplier, an incrementing value, and a modulus that determines the number of state bits. The function used is s_t+1 = (a * s_t + c) mod m where s_t is the current state, a is the multiplier, c is the incrementor, and m is the modulus.",
+        "code": """import math
+
+def flawed_bits(n=1_000_000, seed=42):
+    if n < 1024 or n % 64:
+        raise ValueError("n must be a multiple of 64 and at least 1024")
+
+    state = seed & 0xFFFFFFFF
+    block = []
+
+    #Create block using LCG
+    for _ in range(64):
+        state = (1664525 * state + 1013904223) & 0xFFFFFFFF
+        block.append((state >> 31) & 1)
+
+    bits = ''.join(map(str, block * (n // 64)))
+
+    return bits[:n]
+
+
+bits = flawed_bits()
+print(bits)
 """,
     },
     {
-        "name": "Linear Feedback Shift Register",
-        "generator": "An LFSR shifts its state and inserts a feedback bit computed from selected positions (taps). It can produce long sequences, but the output is deterministic and has linear structure.",
-        "code": """def lfsr(seed, count):
-    state = seed & 0x1F or 1
-    bits = []
-    for _ in range(count):
-        bits.append(str(state & 1))
-        feedback = ((state >> 0) ^ (state >> 2)) & 1
-        state = (state >> 1) | (feedback << 4)
-    return ''.join(bits)
+        "name": "Fibonacci XOR LFSR",
+        "generator": "This Fibonacci-based XOR LFSR shifts a seed value and generates 'random' new bits by XORing previous values. Analog Devices used a similar generator for the MAX7651/52 XOR LFSR.",
+        "code": """import math
 
-print(lfsr(0b10101, 256))
+def flawed_bits(n_bits=1_000_000, seed=1):
+
+    if n_bits < 0:
+        raise ValueError("Number of bits must be non-negative")
+    if not 0 < seed < (1 << 25):
+        raise ValueErorr("Seed must be a nonzero 25-bit integer")
+
+    state = seed
+    mask = (1 << 25) - 1
+    bits = []
+
+    for _ in range(n_bits):
+        bits.append(str((state >> 24) & 1))
+        feedback = ((state >> 7) ^ (state >> 24)) & 1
+        state = ((state << 1) & mask) | feedback
+
+    return "".join(bits)
+
+bits = flawed_bits()
+print(bits)
 """,
     },
     {
-        "name": "Cryptographic System RNG",
-        "generator": "Python's secrets module draws from the operating system's cryptographically secure randomness source. It is intended for security-sensitive tokens, unlike simulation-focused PRNGs.",
-        "code": """import secrets
+        "name": "Modular-Exponentiation (MODEXP) Generator",
+        "generator": "This generator takes the modulus of a fixed base that is raised to a seed power.",
+        "code": """import math
 
-# Generate bits from the operating system's secure RNG
-bits = ''.join(str(secrets.randbits(1)) for _ in range(256))
+P = int(
+    "987b6a6bf2c56a97291c445409920032499f9ee7ad128301b5d0254aa1a9633fdbd378"
+    "d40149f1e23a13849f3d45992f5c4c6b7104099bc301f6005f9d8115e1", 16
+)
+G = int(
+    "3844506a9456c564b8b8538e0cc15aff46c95e69600f084f0657c2401b3c244734b62ea"
+    "9bb95be4923b9b7e84eeaf1a224894ef0328d44bc3eb3e983644da3f5", 16
+)
+SEED = int("7AB36982CE1ADF832019CDFEB2393CABDF0214EC", 16)
+
+def flawed_bits(n_bits=1_000_000, seed=SEED):
+
+    if n_bits < 0:
+        raise ValueError("Number of bits must be non-negative")
+    if not 0 < seed < (1 << 160):
+        raise ValueError("Seed must be a nonzero 160-bit integer")
+
+    exponent = seed 
+    chunks = []
+
+    for _ in range((n_bits + 511) // 512):
+        x = pow(G, exponent, P)
+        chunks.append(format(x, "0512b"))
+        exponent = x & 1
+
+    return "".join(chunks)[:n_bits]
+
+
+bits = flawed_bits()   
 print(bits)
 """,
     },
