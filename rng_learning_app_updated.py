@@ -48,7 +48,7 @@ MANDATORY_TESTS = [
         "metric": "runs",
     },
     {
-        "name": "Discrete Fourier Transform Spectral Test ",
+        "name": "Discrete Fourier Transform Spectral Test",
         "short": "Looks for repetitive patterns.",
         "detail": (
             "This test detects repetitive patterns by converting bitstream to frequency graph. "
@@ -130,7 +130,7 @@ OPTIONAL_TESTS = [
         "metric": "walk length",
     },
     {
-        "name": "Random Excursion Test",
+        "name": "Random Excursions Test",
         "short": "Looks at the frequnecy of walk distances in random numbers.",
         "detail": (
             "This test determines the frequency of particular walk levels (cumulative sum results between each sum of zero). "
@@ -142,6 +142,7 @@ OPTIONAL_TESTS = [
 PYTHON_CASES = [
     {
         "name": "Markov Chain",
+        "explanation_test": "Frequency (Monobit) Test",
         "generator": "A Markov chain is a mathematical matrix model that moves between multiple states as a function of time. Here it is combined with a linear congruential generator (LCG) to generate semi-random transition choice that determine the next state of the Markov chain matrix.",
         "code": """import math
 
@@ -177,6 +178,7 @@ print(bits)
 
     {
         "name": "32-bit XORShift",
+        "explanation_test": "Runs Test",
         "generator": "A 32-bit XORShift shifts a 32-bit seed-based value multiple times by differing quantities to generate a semi-random output.",
         "code": """import math
 
@@ -212,6 +214,7 @@ print(bits)
 
     {
         "name": "Biased Linear Congruential Generator (LCG)",
+        "explanation_test": "Discrete Fourier Transform Spectral Test",
         "generator": "This biased LCG repeatedly updates an internal state using the current state, a multiplier, an incrementing value, and a modulus that determines the number of state bits. The function used is s_t+1 = (a * s_t + c) mod m where s_t is the current state, a is the multiplier, c is the incrementor, and m is the modulus.",
         "code": """import math
 
@@ -238,6 +241,7 @@ print(bits)
     },
     {
         "name": "Fibonacci XOR LFSR",
+        "explanation_test": "Linear Complexity Test",
         "generator": "This Fibonacci-based XOR LFSR shifts a seed value and generates 'random' new bits by XORing previous values. Analog Devices used a similar generator for the MAX7651/52 XOR LFSR.",
         "code": """import math
 
@@ -265,6 +269,7 @@ print(bits)
     },
     {
         "name": "Modular-Exponentiation (MODEXP) Generator",
+        "explanation_test": "Serial Test",
         "generator": "This generator takes the modulus of a fixed base that is raised to a seed power.",
         "code": """import math
 
@@ -306,6 +311,7 @@ print(bits)
 OPTIONAL_PYTHON_CASES = [
     {
         "name": "LCG",
+        "explanation_test": "Random Binary Matrix",
         "generator": "This LCG repeatedly updates an internal state using the current state, a multiplier, an incrementing value, and a modulus that determines the number of state bits. The function used is s_t+1 = (a * s_t + c) mod m where s_t is the current state, a is the multiplier, c is the incrementor, and m is the modulus.",
         "code": """import math
 
@@ -336,6 +342,7 @@ print(bits)
     },
     {
         "name": "IBM's RANDU",
+        "explanation_test": "Overlapping/Periodic Template Matching Test",
         "generator": "IBM implemented a multiplicative LCG as their PRNG 'RANDU'.",
         "code": """def flawed_bits(n_bits=1_000_000):
     
@@ -357,8 +364,9 @@ print(bits)
     },
     {
         "name": "LCG for Maurer's",
-                "generator": "This LCG repeatedly updates an internal state using the current state, a multiplier, an incrementing value, and a modulus that determines the number of state bits. The function used is s_t+1 = (a * s_t + c) mod m where s_t is the current state, a is the multiplier, c is the incrementor, and m is the modulus.",
-                "code": """import math
+        "explanation_test": "Maurer’s Universal Statistical Test",
+        "generator": "This LCG repeatedly updates an internal state using the current state, a multiplier, an incrementing value, and a modulus that determines the number of state bits. The function used is s_t+1 = (a * s_t + c) mod m where s_t is the current state, a is the multiplier, c is the incrementor, and m is the modulus.",
+        "code": """import math
         
     def flawed_bits(n_bits=1_000_000, seed=1):
 
@@ -381,6 +389,7 @@ print(bits)
     },
     {
         "name": "Markov Chain for Approximate Entropy",
+        "explanation_test": "Approximate Entropy Test",
         "generator": "A Markov chain is a mathematical matrix model that moves between multiple states as a function of time. Here it is combined with a linear congruential generator (LCG) to generate semi-random transition choice that determine the next state of the Markov chain matrix.",
         "code": """import hashlib
 import math
@@ -409,6 +418,7 @@ print(bits)
     },
     {
         "name": "Micali-Schnorr Generator",
+        "explanation_test": "Cumulative Sum Test",
         "generator": "This generator performs a modulus of the current state on two primes as demonstrates by the equation y = s^13mod(PQ).",
         "code": """import math
 
@@ -452,6 +462,7 @@ print(bits)
     },
     {
             "name": "32-bit XORShift for Random Excursions",
+            "explanation_test": "Random Excursions Test",
             "generator": "A 32-bit XORShift shifts a 32-bit seed-based value multiple times by differing quantities to generate a semi-random output.",
             "code": """import math
     
@@ -792,6 +803,14 @@ class RNGApp:
         code_box.configure(state="disabled")
         self.button(card, "Download this .py sample", lambda: self.download_text(
             case["code"], case["name"].lower().replace(" ", "_") + ".py")).pack(anchor="w")
+        # Show the explanation for the test associated with this generator
+        test_name = case.get("explanation_test")
+        if test_name:
+            tk.Button(
+                self.content_area,
+                text=f"Explain the {test_name}",
+                command=lambda name=test_name: self.show_test_explanation(name)
+            ).pack(pady=5)
         response = self.add_response_box(card, case["name"])
         controls = tk.Frame(body, bg=self.BG)
         controls.pack(fill="x", pady=15)
@@ -974,16 +993,6 @@ class RNGApp:
             self.set_test_output(
                 f"Test error: {type(exc).__name__}: {exc}"
             )
-
-    def animate_test(self, stream, test, progress):
-        if progress < 100:
-            filled = progress // 5
-            bar = "█" * filled + "░" * (20 - filled)
-            self.set_test_output(f"Running {test['name']}: [{bar}] {progress}%")
-            self.root.after(45, lambda: self.animate_test(stream, test, progress + 10))
-            return
-        result = self.calculate_test(stream, test["metric"])
-        self.set_test_output(result)
 
     def set_test_output(self, text):
         self.output_label.configure(state="normal")
