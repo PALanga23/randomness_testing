@@ -511,8 +511,10 @@ class RNGApp:
     def __init__(self, root):
         self.root = root
         self.root.title("RNG Lab | Randomness Explorer")
-        self.root.geometry("1080x760")
-        self.root.minsize(850, 620)
+        sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
+        w, h = min(1280, sw - 60), min(920, sh - 100)
+        self.root.geometry(f"{w}x{h}+{(sw - w) // 2}+{max(0, (sh - h) // 2 - 20)}")
+        self.root.minsize(1000, 700)
         self.responses = []
         self.path_choice = None
         self.stage_index = 0
@@ -529,8 +531,8 @@ class RNGApp:
     def configure_style(self):
         self.root.configure(bg=self.BG)
         self.default_font = ("Segoe UI", 10)
-        self.title_font = ("Segoe UI", 25, "bold")
-        self.heading_font = ("Segoe UI", 16, "bold")
+        self.title_font = ("Segoe UI", 20, "bold")
+        self.heading_font = ("Segoe UI", 13, "bold")
         self.root.option_add("*Font", self.default_font)
 
     def make_bitstream(self, index):
@@ -553,7 +555,7 @@ class RNGApp:
 
     def header(self, eyebrow="PRNG LEARNING CHALLENGE", title="", subtitle=""):
         top = tk.Frame(self.root, bg=self.BG)
-        top.pack(fill="x", padx=30, pady=(22, 10))
+        top.pack(fill="x", padx=30, pady=(12, 4))
         tk.Label(top, text=eyebrow, fg=self.ACCENT, bg=self.BG,
                  font=("Segoe UI", 9, "bold")).pack(anchor="w")
         tk.Label(top, text=title, fg=self.TEXT, bg=self.BG,
@@ -569,7 +571,7 @@ class RNGApp:
 
     def label(self, parent, text, **kwargs):
         opts = dict(bg=self.PANEL, fg=self.TEXT, justify="left",
-                    wraplength=900, anchor="w")
+                    wraplength=1150, anchor="w")
         opts.update(kwargs)
         return tk.Label(parent, text=text, **opts)
 
@@ -584,47 +586,42 @@ class RNGApp:
 
     def content_area(self):
         outer = tk.Frame(self.root, bg=self.BG)
-        outer.pack(fill="both", expand=True, padx=30, pady=(8, 25))
-        canvas = tk.Canvas(outer, bg=self.BG, highlightthickness=0)
-        scrollbar = tk.Scrollbar(outer, orient="vertical", command=canvas.yview)
-        inner = tk.Frame(canvas, bg=self.BG)
-        inner.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
-        canvas.create_window((0, 0), window=inner, anchor="nw", width=980)
-        canvas.configure(yscrollcommand=scrollbar.set)
-        canvas.pack(side="left", fill="both", expand=True)
-        scrollbar.pack(side="right", fill="y")
-        return inner
+        outer.pack(fill="both", expand=True, padx=30, pady=(4, 12))
+        return outer
 
     def show_intro(self):
         self.clear()
         self.header(title="The Strengths and Weaknesses of Randomness",
                     subtitle="An interactive walkthrough of random number generators, bitstreams, and statistical testing.")
         body = self.content_area()
-        card = self.panel(body, padx=26, pady=24)
+        card = self.panel(body, padx=22, pady=14)
         card.pack(fill="x", pady=10)
-        # Create a small decorative PIL banner, then display it with ImageTk.
-        image = Image.new("RGB", (900, 110), "#22334b")
+        # Decorative banner
+        BANNER_W, BANNER_H = 900, 50
+        image = Image.new("RGB", (BANNER_W, BANNER_H), "#22334b")
         draw = ImageDraw.Draw(image)
-        for x in range(0, 900, 18):
-            height = 18 + ((x * 7) % 70)
-            draw.rounded_rectangle((x, 100-height, x+9, 100), radius=3, fill="#57d6c5")
+        base = BANNER_H - 4          # bars sit 4 px above the bottom edge
+        for x in range(6, BANNER_W - 12, 18):
+            bar_h = 8 + ((x * 7) % (BANNER_H - 16))   # always fits inside the image
+            draw.rounded_rectangle((x, base - bar_h, x + 9, base),
+                                   radius=3, fill="#57d6c5")
         photo = ImageTk.PhotoImage(image)
         self._image_refs.append(photo)
-        tk.Label(card, image=photo, bg=self.PANEL).pack(fill="x", pady=(0, 18))
+        tk.Label(card, image=photo, bg=self.PANEL).pack(pady=(0, 10))
         self.label(card, "What is a random number?", font=self.heading_font).pack(anchor="w")
         self.label(card,
             "A random number is a value selected or generated that doesn't have a predictable pattern. "
             "They are used in many security applications such as seeds for LFSRs, initialization vectors for chain block ciphers, "
             "and secret keys since an attack should be unable to guess their values.  "
             "However, many number sequences can appear random while still containing some predictability.",
-            bg=self.PANEL, fg=self.MUTED).pack(anchor="w", pady=(8, 16))
+            bg=self.PANEL, fg=self.MUTED).pack(anchor="w", pady=(4, 8))
         self.label(card, "What is an RNG?", font=self.heading_font).pack(anchor="w")
         self.label(card,
             "A true random number generator (TRNG) produces values that are unpredictable or statistically well-behaved. "
             "A pseudorandom number generator (PRNG) computes a deterministic sequence from an initial state or seed. "
             "Many PRNGs are used for security applications, but if a PRNG generator contains a weakness that makes the "
             "generated value predictable, attacks can use this predictability to break security.",
-            bg=self.PANEL, fg=self.MUTED).pack(anchor="w", pady=(8, 16))
+            bg=self.PANEL, fg=self.MUTED).pack(anchor="w", pady=(4, 8))
         self.label(card, "Why test a random number?", font=self.heading_font).pack(anchor="w")
         self.label(card,
             "Statistical tests, such as those in the National Institute of Standards and Technology (NIST), "
@@ -638,24 +635,43 @@ class RNGApp:
         self.header(title="The NIST Statistical Test Suite",
                     subtitle="A guided introduction to statistical tests for binary sequences.")
         body = self.content_area()
-        card = self.panel(body, padx=25, pady=22)
-        card.pack(fill="x", pady=10)
+        card = self.panel(body, padx=22, pady=14)
+        card.pack(fill="x", pady=6)
+
+        COL_WRAP = 540  # wrap width for each column
+
+        # ---- Full-width intro ----
         self.label(card, "NIST SP 800-22", font=self.heading_font).pack(anchor="w")
         self.label(card,
             "The NIST Statistical Test Suite (STS) is a free ANSI C program that runs 15 statistical tests on a stream of "
             "bits to see whether it looks random. It is the standard first check for hardware random number "
             "generators (RNGs) and software pseudorandom number generators (PRNGs), and you can compile it "
             "yourself from NIST's source code.",
-            bg=self.PANEL, fg=self.MUTED).pack(anchor="w", pady=(0, 0))
-        self.label(card, "How it decides: ", font=self.heading_font).pack(anchor="w")
+            bg=self.PANEL, fg=self.MUTED, wraplength=1100).pack(anchor="w", pady=(2, 10))
+
+        # ---- Two columns ----
+        cols = tk.Frame(card, bg=self.PANEL)
+        cols.pack(fill="x")
+        cols.columnconfigure(0, weight=1, uniform="c")
+        cols.columnconfigure(1, weight=1, uniform="c")
+
+        left = tk.Frame(cols, bg=self.PANEL)
+        left.grid(row=0, column=0, sticky="nw", padx=(0, 12))
+        right = tk.Frame(cols, bg=self.PANEL)
+        right.grid(row=0, column=1, sticky="nw", padx=(12, 0))
+
+        # Left column: how it decides + workflow stages
+        self.label(left, "How it decides: ", font=self.heading_font).pack(anchor="w")
         how_bullets = (
             "\u2022 Every test assumes the null hypothesis: the sequence is random.\n"
             "\u2022 Each test turns your bits into a P-value: the probability that a perfect random generator would produce a sequence that looks less random than yours. A P-value near 0 means your data looks very non-random.\n"
             "\u2022 You choose a significance level α (default 0.01). If P ≥ α the sequence passes that test; if P < α it fails.\n"
             "\u2022 Because of that, a perfect generator still fails about 1% of sequences at α = 0.01. That is why you always test many sequences and judge the whole group "
         )
-        self.label(card,how_bullets,bg=self.PANEL,fg=self.MUTED,justify="left").pack(anchor="w", pady=(0, 14))
-        self.label(card, "The workflow has 5 stages: ", font=self.heading_font).pack(anchor="w")
+        self.label(left, how_bullets, bg=self.PANEL, fg=self.MUTED,
+                   wraplength=COL_WRAP).pack(anchor="w", pady=(2, 10))
+
+        self.label(left, "The workflow has 5 stages: ", font=self.heading_font).pack(anchor="w")
         stages_bullets = (
             "\u2022 1) Pick the generator to evaluate.\n"
             "\u2022 2) Generate several binary sequences of a fixed length n and save them to a file.\n"
@@ -663,26 +679,32 @@ class RNGApp:
             "\u2022 4) Look at the P-values the suite writes out.\n"
             "\u2022 5) Decide pass or fail by looking at the pass rate and the spread of P-values across all sequences."
         )
-        self.label(card,stages_bullets,bg=self.PANEL,fg=self.MUTED,justify="left").pack(anchor="w", pady=(0, 14))
-        self.label(card, "How this lab runs", font=self.heading_font).pack(anchor="w")
-        self.label(card,
+        self.label(left, stages_bullets, bg=self.PANEL, fg=self.MUTED,
+                   wraplength=COL_WRAP).pack(anchor="w", pady=(2, 0))
+
+        # Right column: how this lab runs + warning note
+        self.label(right, "How this lab runs", font=self.heading_font).pack(anchor="w")
+        self.label(right,
             "Instead of downloading and running the NIST test suite yourself, this lab will run each of the tests for you. "
             "As an additional learning activity after the challenge, you can download the tests yourself and run them on the provided "
             "random number sequences to learn how to use NIST's C code. "
             "This challenge requires you run five of the NIST challenges: Frequency (Monobit), Runs, Discrete Fourier Transform Spectral, "
             "Linear Complexity, and the Serial test. Six additional tests are available for optional further learning. ",
-            bg=self.PANEL, fg=self.MUTED).pack(anchor="w", pady=(0, 14))
-        note = tk.Label(card,
+            bg=self.PANEL, fg=self.MUTED, wraplength=COL_WRAP).pack(anchor="w", pady=(2, 12))
+
+        note = tk.Label(right,
             text="Keep in mind: Passing these tests does not prove a generator is secure. NIST says statistical testing is a useful first step but cannot replace cryptanalysis.",
             bg="#3a3022",
             fg=self.WARN,
             padx=12,
-            pady=12,
-            wraplength=900,
+            pady=10,
+            wraplength=COL_WRAP,
             justify="left"
         )
-        note.pack(fill="x")
-        self.button(body, "Choose an analysis path  →", self.show_choice, primary=True).pack(anchor="e", pady=18)
+        note.pack(anchor="w", fill="x")
+
+        self.button(body, "Choose an analysis path  →", self.show_choice,
+                    primary=True).pack(anchor="e", pady=8)
 
     def show_choice(self):
         self.clear()
@@ -704,13 +726,9 @@ class RNGApp:
             self.label(card, title, font=self.heading_font).pack(anchor="w")
             self.label(card, desc, bg=self.PANEL, fg=self.MUTED, wraplength=300, justify="left").pack(anchor="w", pady=(10, 20), fill="x")
             self.button(card,"Select this path  →", lambda c=choice: self.start_path(c), primary=True).pack(anchor="w")
-        self.button(body, "Back", self.show_nist).pack(anchor="w", pady=10)
-        self.button(
-            body,
-            "Skip to optional bitstream analysis  →",
-            self.skip_to_optional_bitstream,
-            primary=True
-        ).pack(anchor="e", pady=10)
+        nav = tk.Frame(body, bg=self.BG)
+        nav.pack(fill="x", pady=6)
+        self.button(nav, "Back", self.show_nist).pack(side="left")
 
     def start_path(self, choice):
         self.path_choice = choice
@@ -722,8 +740,8 @@ class RNGApp:
             self.show_bit_stage()
 
     def add_response_box(self, parent, test_name):
-        self.label(parent, "Your observations / interpretation", font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(14, 5))
-        text = tk.Text(parent, height=4, wrap="word", bg="#0e1725", fg=self.TEXT,
+        self.label(parent, "Your observations / interpretation", font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(8, 3))
+        text = tk.Text(parent, height=3, wrap="word", bg="#0e1725", fg=self.TEXT,
                        insertbackground=self.TEXT, relief="flat", padx=10, pady=8)
         text.pack(fill="x")
         existing = next((r["response"] for r in self.responses if r["test"] == test_name), "")
@@ -752,6 +770,16 @@ class RNGApp:
                 break
         if not found:
             self.responses.append({"test": test_name, "response": value})
+
+
+    def response_is_empty(self, widget):
+        """Warn and return True if the response box has no text."""
+        if not widget.get("1.0", "end-1c").strip():
+            messagebox.showwarning(
+                "Response required",
+                "Please enter your observations before continuing.")
+            return True
+        return False
 
     def submit_optional_response(self, name, response):
         answer = response.get("1.0", "end-1c").strip()
@@ -793,7 +821,7 @@ class RNGApp:
         left = tk.Frame(row, bg=self.PANEL)
         left.grid(row=0, column=0, sticky="nsew", padx=(0, 14))
 
-        code_box = tk.Text(left, height=13, width=10, wrap="none", bg="#0b1320",
+        code_box = tk.Text(left, height=10, width=10, wrap="none", bg="#0b1320",
                            fg="#b8e7df", insertbackground=self.TEXT, relief="flat",
                            padx=12, pady=10, font=("Consolas", 10))
         code_box.pack(fill="both", expand=True)
@@ -818,8 +846,8 @@ class RNGApp:
             btn.configure(wraplength=220, justify="center")
             btn.pack(anchor="w")
         response = self.add_response_box(card, case["name"])
-        controls = tk.Frame(body, bg=self.BG)
-        controls.pack(fill="x", pady=15)
+        controls = tk.Frame(self.root, bg=self.BG)
+        controls.pack(side="bottom", fill="x", padx=30, pady=8)
         self.button(controls, "Save response", lambda: self.save_response(case["name"], response)).pack(side="left")
         if self.stage_index > 0:
             self.button(controls, "← Previous", self.previous_python).pack(side="left", padx=8)
@@ -831,6 +859,8 @@ class RNGApp:
         self.show_python_stage()
 
     def advance_python(self, response):
+        if self.response_is_empty(response):
+            return
         case = PYTHON_CASES[self.stage_index]
         self.save_response(case["name"], response)
         if self.stage_index < 4:
@@ -861,11 +891,19 @@ class RNGApp:
         card = self.panel(body, padx=22, pady=18)
         card.pack(fill="x", pady=8)
         self.label(card, "First 100 bits", font=self.heading_font).pack(anchor="w")
-        preview = tk.Text(card, height=4, wrap="char", bg="#0b1320", fg="#b8e7df",
-                          relief="flat", padx=10, pady=2, font=("Consolas", 11))
+        preview = tk.Text(card, height=1, wrap="char", bg="#0b1320", fg="#b8e7df",
+                          relief="flat", padx=10, pady=4, font=("Consolas", 11))
         preview.pack(fill="x", pady=2)
         preview.insert("1.0", stream[:100])
         preview.configure(state="disabled")
+
+        def fit_preview(event=None):
+            # Count display lines after wrapping, then resize the box to fit
+            lines = preview.count("1.0", "end-1c", "displaylines")
+            if lines:
+                preview.configure(height=lines[0])
+
+        preview.bind("<Configure>", fit_preview)
         self.label(card, f"Full stream length: {len(stream):,} bits", bg=self.PANEL, fg=self.MUTED).pack(anchor="w")
         self.button(card, "Download full bitstream (.txt)",
                     lambda: self.download_text(stream, f"bitstream_{self.stage_index + 1}.txt")).pack(anchor="w", pady=8)
@@ -923,8 +961,8 @@ class RNGApp:
         self.output_label.insert("1.0", "Choose a test from the drop-down menu, then select RUN SELECTED TEST.")
         self.output_label.configure(state="disabled")
         response = self.add_response_box(card, name)
-        controls = tk.Frame(body, bg=self.BG)
-        controls.pack(fill="x", pady=15)
+        controls = tk.Frame(self.root, bg=self.BG)
+        controls.pack(side="bottom", fill="x", padx=30, pady=8)
         self.button(controls, "Save response", lambda: self.save_response(name, response)).pack(side="left")
         if self.stage_index > 0:
             self.button(controls, "← Previous", self.previous_bit).pack(side="left", padx=8)
@@ -936,6 +974,8 @@ class RNGApp:
         self.show_bit_stage()
 
     def advance_bit(self, response):
+        if self.response_is_empty(response):
+            return
         name = f"Bitstream {self.stage_index + 1}"
         self.save_response(name, response)
         if self.stage_index < 4:
@@ -945,27 +985,40 @@ class RNGApp:
             self.show_checkpoint()
 
     def themed_popup(self, title, detail):
-        """Show a themed in-app explanation window instead of a system error-style dialog."""
+        """Show a themed in-app explanation window sized to its content."""
         popup = tk.Toplevel(self.root)
         popup.title(title)
         popup.configure(bg=self.BG)
         popup.transient(self.root)
-        popup.grab_set()
-        popup.geometry("560x300")
-        popup.minsize(420, 240)
 
-        outer = tk.Frame(popup, bg=self.PANEL, padx=24, pady=22,
+        WRAP = 700  # text wrap width in pixels; raise it for a wider popup
+
+        outer = tk.Frame(popup, bg=self.PANEL, padx=28, pady=24,
                          highlightthickness=1, highlightbackground="#2d405a")
         outer.pack(fill="both", expand=True, padx=14, pady=14)
+
+        # Pack the Close button first so it always keeps its space
+        self.button(outer, "Close", popup.destroy, primary=True).pack(
+            side="bottom", anchor="e", pady=(18, 0))
+
         tk.Label(outer, text="TEST EXPLANATION", bg=self.PANEL, fg=self.ACCENT,
                  font=("Segoe UI", 9, "bold")).pack(anchor="w")
         tk.Label(outer, text=title, bg=self.PANEL, fg=self.TEXT,
-                 font=("Segoe UI", 17, "bold"), wraplength=490,
+                 font=("Segoe UI", 18, "bold"), wraplength=WRAP,
                  justify="left").pack(anchor="w", pady=(5, 12))
         tk.Label(outer, text=detail, bg=self.PANEL, fg=self.MUTED,
-                 font=("Segoe UI", 10), wraplength=490,
-                 justify="left").pack(anchor="w", fill="x", expand=True)
-        self.button(outer, "Close", popup.destroy, primary=True).pack(anchor="e", pady=(18, 0))
+                 font=("Segoe UI", 11), wraplength=WRAP,
+                 justify="left").pack(anchor="w", fill="x")
+
+        # Size the window to its content, then center it over the main window
+        popup.update_idletasks()
+        w = max(680, popup.winfo_reqwidth())
+        h = max(320, popup.winfo_reqheight())
+        x = self.root.winfo_rootx() + (self.root.winfo_width() - w) // 2
+        y = self.root.winfo_rooty() + (self.root.winfo_height() - h) // 2
+        popup.geometry(f"{w}x{h}+{max(0, x)}+{max(0, y)}")
+        popup.minsize(w, h)
+        popup.grab_set()
 
     def explain_test(self, index):
         test = MANDATORY_TESTS[index]
@@ -1031,6 +1084,7 @@ class RNGApp:
         self.button(card, "Restart and choose the other path", self.restart_other).pack(fill="x", pady=5)
         self.button(card, "Explore 6 optional tests", self.show_optional).pack(fill="x", pady=5)
         self.button(card, "Finish and download responses", self.show_finish, primary=True).pack(fill="x", pady=5)
+        self.button(card, "Close application", self.quit_app).pack(fill="x", pady=5)
 
     def restart_other(self):
         other = "bits" if self.path_choice == "python" else "python"
@@ -1051,7 +1105,7 @@ class RNGApp:
 
         self.header(
             title="Optional analysis complete!",
-            subtitle="You have completed all six optional bitstream activities."
+            subtitle="You have completed all six optional activities."
         )
 
         body = self.content_area()
@@ -1081,11 +1135,98 @@ class RNGApp:
         ).pack(fill="x", pady=6)
 
         self.button(card, "Restart and choose the other path", self.restart_other).pack(fill="x", pady=5)
+        self.button(card, "Finish and close application", self.quit_app).pack(fill="x", pady=5)
 
     def show_optional(self):
         """Start six optional stages matching the selected analysis path."""
         self.optional_index = 0
-        self.show_optional_stage()
+        if self.path_choice == "python":
+            self.show_optional_python_stage()
+        else:
+            self.show_optional_stage()
+
+    def show_optional_python_stage(self):
+        self.clear()
+        case = OPTIONAL_PYTHON_CASES[self.optional_index]
+        key = f"Optional Python: {case['name']}"
+
+        self.header(
+            eyebrow=f"PYTHON CODE PATH  •  OPTIONAL STAGE {self.optional_index + 1} OF 6",
+            title=case["name"],
+            subtitle="Read the generator description, inspect the sample, and record what you notice.")
+        body = self.content_area()
+        card = self.panel(body, padx=22, pady=20)
+        card.pack(fill="x", pady=8)
+
+        self.label(card, "Generator overview", font=self.heading_font).pack(anchor="w")
+        self.label(card, case["generator"], bg=self.PANEL, fg=self.MUTED).pack(anchor="w", pady=(7, 14))
+        self.label(card, "Python example", font=self.heading_font).pack(anchor="w")
+
+        # Code (left) and related test (right) in one row
+        row = tk.Frame(card, bg=self.PANEL)
+        row.pack(fill="x", pady=(8, 8))
+        row.columnconfigure(0, weight=1)
+        row.columnconfigure(1, weight=0)
+
+        left = tk.Frame(row, bg=self.PANEL)
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 14))
+        code_box = tk.Text(left, height=13, width=10, wrap="none", bg="#0b1320",
+                           fg="#b8e7df", insertbackground=self.TEXT, relief="flat",
+                           padx=12, pady=10, font=("Consolas", 10))
+        code_box.pack(fill="both", expand=True)
+        code_box.insert("1.0", case["code"])
+        code_box.configure(state="disabled")
+        self.button(left, "Download this .py sample", lambda: self.download_text(
+            case["code"], case["name"].lower().replace(" ", "_") + ".py")
+        ).pack(anchor="w", pady=(8, 0))
+
+        test_name = case.get("explanation_test")
+        if test_name:
+            right = self.panel(row, padx=15, pady=12)
+            right.grid(row=0, column=1, sticky="nsew")
+            self.label(right, "Related NIST test", font=self.heading_font,
+                       wraplength=240).pack(anchor="w", pady=(0, 8))
+            btn = self.button(right, f"ⓘ  {test_name}",
+                              lambda t=test_name: self.explain_test_by_name(t))
+            btn.configure(wraplength=220, justify="center")
+            btn.pack(anchor="w")
+
+        response = self.add_response_box(card, key)
+
+        controls = tk.Frame(self.root, bg=self.BG)
+        controls.pack(side="bottom", fill="x", padx=30, pady=8)
+        self.button(controls, "Save response",
+                    lambda: self.save_response(key, response)).pack(side="left")
+        if self.optional_index > 0:
+            self.button(controls, "← Previous",
+                        self.previous_optional_python).pack(side="left", padx=8)
+        next_text = ("Next optional test  →" if self.optional_index < 5
+                     else "Complete optional tests  →")
+        self.button(controls, next_text,
+                    lambda: self.advance_optional_python(response),
+                    primary=True).pack(side="right")
+
+    def previous_optional_python(self):
+        if self.optional_index > 0:
+            self.optional_index -= 1
+            self.show_optional_python_stage()
+
+    def advance_optional_python(self, response):
+        case = OPTIONAL_PYTHON_CASES[self.optional_index]
+        key = f"Optional Python: {case['name']}"
+
+        if not response.get("1.0", "end-1c").strip():
+            messagebox.showwarning("Empty response",
+                                   "Please enter an answer before continuing.")
+            return
+
+        self.save_response(key, response)
+
+        if self.optional_index < 5:
+            self.optional_index += 1
+            self.show_optional_python_stage()
+        else:
+            self.show_optional_complete()
 
     def show_optional_stage(self):
         self.clear()
@@ -1110,15 +1251,28 @@ class RNGApp:
 
         self.header(eyebrow=f"BITSTREAM PATH  •  OPTIONAL STAGE {self.optional_index + 1} OF 6",
                     title=name, subtitle="Inspect the beginning of the sequence, download the complete stream, and run the test activities.")
+
+        # Pack the controls bar FIRST so it always keeps its space
+        controls = tk.Frame(self.root, bg=self.BG)
+        controls.pack(side="bottom", fill="x", padx=30, pady=8)
+
         body = self.content_area()
         card = self.panel(body, padx=22, pady=18)
         card.pack(fill="x", pady=8)
         self.label(card, "First 100 bits", font=self.heading_font).pack(anchor="w")
-        preview = tk.Text(card, height=4, wrap="char", bg="#0b1320", fg="#b8e7df",
-                            relief="flat", padx=10, pady=2, font=("Consolas", 11))
+        preview = tk.Text(card, height=1, wrap="char", bg="#0b1320", fg="#b8e7df",
+                          relief="flat", padx=10, pady=4, font=("Consolas", 11))
         preview.pack(fill="x", pady=2)
         preview.insert("1.0", stream[:100])
         preview.configure(state="disabled")
+
+        def fit_preview(event=None):
+            # Count display lines after wrapping, then resize the box to fit
+            lines = preview.count("1.0", "end-1c", "displaylines")
+            if lines:
+                preview.configure(height=lines[0])
+
+        preview.bind("<Configure>", fit_preview)
         self.label(card, f"Full stream length: {len(stream):,} bits", bg=self.PANEL, fg=self.MUTED).pack(anchor="w")
         self.button(card, "Download full bitstream (.txt)",
                     lambda: self.download_text(stream, f"bitstream_{self.optional_index + 1}.txt")).pack(anchor="w", pady=8)
@@ -1176,8 +1330,6 @@ class RNGApp:
         self.output_label.insert("1.0", "Choose a test from the drop-down menu, then select RUN SELECTED TEST.")
         self.output_label.configure(state="disabled")
         response = self.add_optional_response_box(card, key)
-        controls = tk.Frame(body, bg=self.BG)
-        controls.pack(fill="x", pady=15)
         self.button(controls, "Save response",
             lambda: self.save_response(key, response)).pack(side="left")
         if self.optional_index > 0:
@@ -1313,6 +1465,7 @@ class RNGApp:
         self.button(card, "Download all responses (.txt)", self.download_responses,
                     primary=True).pack(anchor="w")
         self.button(body, "Return to start", self.show_intro).pack(anchor="w", pady=12)
+        self.button(body, "Close application", self.quit_app, primary=True).pack(anchor="w")
 
     def download_text(self, content, suggested_name):
         path = filedialog.asksaveasfilename(
@@ -1333,6 +1486,13 @@ class RNGApp:
         ]
         content = "\n".join(lines) if lines else "No responses were entered."
         self.download_text(content, "rng_lab_responses.txt")
+
+    def quit_app(self):
+        if messagebox.askyesno(
+                "Close application",
+                "Have you downloaded your responses?\n\nClosing the app will discard "
+                "anything you haven't saved. Close now?"):
+            self.root.destroy()
 
 
 def main():
