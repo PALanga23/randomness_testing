@@ -21,6 +21,8 @@ import time
 import threading
 import secrets
 from pathlib import Path
+import re
+import zipfile
 
 from nist_tests import run_test, format_result
 
@@ -535,6 +537,45 @@ class RNGApp:
         self.heading_font = ("Segoe UI", 13, "bold")
         self.root.option_add("*Font", self.default_font)
 
+    def lock_code_box(self, box):
+        """Make a Text widget display-only: no selecting, no copying, scrolling still works."""
+        box.configure(
+            state="disabled", cursor="arrow", takefocus=0, exportselection=False,
+            selectbackground=box.cget("bg"), selectforeground=box.cget("fg"),
+            inactiveselectbackground=box.cget("bg"),
+        )
+        blocked = (
+            "<Button-1>", "<B1-Motion>", "<Double-Button-1>", "<Triple-Button-1>",
+            "<Button-2>", "<ButtonRelease-2>", "<Button-3>", "<Shift-Button-1>",
+            "<<Copy>>", "<<Cut>>", "<<SelectAll>>", "<<SelectNone>>",
+            "<Control-c>", "<Control-C>", "<Control-a>", "<Control-A>",
+            "<Control-Insert>", "<Command-c>", "<Command-a>",
+        )
+        for seq in blocked:
+            box.bind(seq, lambda e: "break")
+
+    @staticmethod
+    def safe_filename(name):
+        return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+
+    def download_generator_code(self, include_optional=False):
+        """Save the generator .py files as a single zip."""
+        cases = list(PYTHON_CASES)
+        if include_optional:
+            cases += OPTIONAL_PYTHON_CASES
+        path = filedialog.asksaveasfilename(
+            defaultextension=".zip", initialfile="generator_code.zip",
+            filetypes=[("Zip archive", "*.zip")])
+        if not path:
+            return
+        try:
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+                for case in cases:
+                    zf.writestr(self.safe_filename(case["name"]) + ".py", case["code"])
+            messagebox.showinfo("Download saved", f"Saved {len(cases)} files to:\n{path}")
+        except OSError as exc:
+            messagebox.showerror("Could not save file", str(exc))
+
     def make_bitstream(self, index):
         # Deterministic demonstration streams, each with a different character.
         rng = random.Random(7301 + index * 91)
@@ -710,7 +751,7 @@ class RNGApp:
         self.clear()
         self.header(
             title="Choose your analysis path",
-            subtitle="Both paths contain five required stages, followed by six optional test activities.")
+            subtitle="Both paths contain five required stages, followed by six optional test activities. Both paths describe the NIST randomness tests, but Python analysis focuses on flaws that could cause test failures and the bitstream analysis focuses on what test results mean.")
         body = self.content_area()
         row = tk.Frame(body, bg=self.BG)
         row.pack(fill="both", expand=True, pady=12)
@@ -834,11 +875,7 @@ class RNGApp:
                            padx=12, pady=10, font=("Consolas", 10))
         code_box.pack(fill="both", expand=True)
         code_box.insert("1.0", case["code"])
-        code_box.configure(state="disabled")
-
-        self.button(left, "Download this .py sample", lambda: self.download_text(
-            case["code"], case["name"].lower().replace(" ", "_") + ".py")
-        ).pack(anchor="w", pady=(8, 0))
+        self.lock_code_box(code_box)
 
         # ---- Right: related NIST test ----
         test_name = case.get("explanation_test")
@@ -1089,6 +1126,9 @@ class RNGApp:
             "You can explore the other analysis path, try six optional test concepts, "
             "or finish and download your written observations.",
             bg=self.PANEL, fg=self.MUTED).pack(anchor="w", pady=(8, 18))
+        if(self.path_choice == "python"):
+            self.button(card, "Download generator code (.zip)",
+                lambda: self.download_generator_code(include_optional=False)).pack(fill="x", pady=5)
         self.button(card, "Restart and choose the other path", self.restart_other).pack(fill="x", pady=5)
         self.button(card, "Explore 6 optional tests", self.show_optional).pack(fill="x", pady=5)
         self.button(card, "Finish and download responses", self.show_finish, primary=True).pack(fill="x", pady=5)
@@ -1134,6 +1174,9 @@ class RNGApp:
             bg=self.PANEL,
             fg=self.MUTED
         ).pack(anchor="w", pady=(0, 20))
+
+        self.button(card, "Download generator code (.zip)",
+                    lambda: self.download_generator_code(include_optional=True)).pack(fill="x", pady=6)
 
         self.button(
             card,
@@ -1183,10 +1226,7 @@ class RNGApp:
                            padx=12, pady=10, font=("Consolas", 10))
         code_box.pack(fill="both", expand=True)
         code_box.insert("1.0", case["code"])
-        code_box.configure(state="disabled")
-        self.button(left, "Download this .py sample", lambda: self.download_text(
-            case["code"], case["name"].lower().replace(" ", "_") + ".py")
-        ).pack(anchor="w", pady=(8, 0))
+        self.lock_code_box(code_box)
 
         test_name = case.get("explanation_test")
         if test_name:
@@ -1472,6 +1512,8 @@ class RNGApp:
             bg=self.PANEL, fg=self.MUTED).pack(anchor="w", pady=(10, 16))
         self.button(card, "Download all responses (.txt)", self.download_responses,
                     primary=True).pack(anchor="w")
+        self.button(card, "Download generator code (.zip)",
+            lambda: self.download_generator_code(include_optional=False)).pack(anchor="w", pady=(8, 0))
         self.button(body, "Return to start", self.show_intro).pack(anchor="w", pady=12)
         self.button(body, "Close application", self.quit_app, primary=True).pack(anchor="w")
 
