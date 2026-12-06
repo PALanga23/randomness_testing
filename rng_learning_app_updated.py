@@ -716,10 +716,18 @@ class RNGApp:
         row.pack(fill="both", expand=True, pady=12)
 
         for title, desc, choice in [
-            ("Analyze Python code", "Inspect five Python examples that emulate different random number generators. Download each code sample, "
-             "analyze how it generates a random number, and record your observations.", "python"),
+            ("Analyze Python code", "Inspect five Python examples that emulate different random number generators. "
+             "Each generator is paired with a NIST test that the bitstream it generates will fail. Combine your analysis "
+             "of the Python code with the information about the linked test to explain what issue is in the generator that will "
+             "cause it to fail for that test. For example if a random number generator generated only 1s, you would explain that "
+             "it fails the frequency test because by generating only 1s the result would not have a roughly equal number of "
+             "0s and 1s.", "python"),
             ("Analyze bitstreams","Explore five binary sequences and run each of the five required tests on each sequence. "
-             "Explain what each test indicates and the possible weakness caused by them. ", "bits"),
+             "One binary sequence may fail multiple tests. For example it is common that biased bitstreams will fail tests that "
+             "check for repetative patterns AND a frequency test. For each bitstream, pick one test that it fails and explain what "
+             "that failure means. E.g. if a test fails the frequency test and the runs test, explain what the failing the runs test "
+             "could imply about the weakness of that bitstream. For extra credit, explain how failing one test could be associated "
+             "with other failures. ", "bits"),
         ]:
             card = self.panel(row, padx=22, pady=22)
             card.pack(side="left", fill="both", expand=True, padx=6)
