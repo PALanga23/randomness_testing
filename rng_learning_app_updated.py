@@ -367,25 +367,24 @@ print(bits)
         "explanation_test": "Maurer’s Universal Statistical Test",
         "generator": "This LCG repeatedly updates an internal state using the current state, a multiplier, an incrementing value, and a modulus that determines the number of state bits. The function used is s_t+1 = (a * s_t + c) mod m where s_t is the current state, a is the multiplier, c is the incrementor, and m is the modulus.",
         "code": """import math
-        
-    def flawed_bits(n_bits=1_000_000, seed=1):
 
-        if n_bits < 0:
-            raise ValueError("Number of bits must be non-negative")
+        def flawed_bits(n_bits=1_000_000, seed=1):
 
-        state = seed & 0xFFFFFFFF
-        bits = []
+            if n_bits < 0:
+                raise ValueError("Number of bits must be non-negative")
 
-        for _ in range(n_bits):
-            state = (1664525 * state + 1013904223) & 0xFFFFFFFF
-            bits.append(str(state & 1))
+            state = seed & 0xFFFFFFFF
+            bits = []
 
+            for _ in range(n_bits):
+                state = (1664525 * state + 1013904223) & 0xFFFFFFFF
+                bits.append(str(state & 1))
 
-        return "".join(bits)
+            return "".join(bits)
 
-    bits = flawed_bits()
+        bits = flawed_bits()
         print(bits)
-""",
+        """,
     },
     {
         "name": "Markov Chain for Approximate Entropy",
@@ -485,8 +484,8 @@ def flawed_bits(n_bits=1_000_000, seed=1):
     return "".join(pairs)
 
 
-bits = flawed_bits()
-    print(bits)
+    bits = flawed_bits()
+    print(bits) 
     """,
         },
 ]
@@ -733,26 +732,14 @@ class RNGApp:
         return text
 
     def add_optional_response_box(self, parent, name):
-        self.label(
-            parent,
-            "Your response",
-            font=self.heading_font
-        ).pack(anchor="w", pady=(12, 5))
-
-        response = tk.Text(
-            parent,
-            height=6,
-            wrap="word",
-            bg="#0b1320",
-            fg=self.TEXT,
-            insertbackground=self.TEXT,
-            relief="flat",
-            padx=12,
-            pady=10,
-            font=("Segoe UI", 10)
-        )
+        self.label(parent, "Your response", font=self.heading_font).pack(anchor="w", pady=(12, 5))
+        response = tk.Text(parent, height=6, wrap="word", bg="#0b1320", fg=self.TEXT,
+                           insertbackground=self.TEXT, relief="flat", padx=12, pady=10,
+                           font=("Segoe UI", 10))
         response.pack(fill="x", pady=5)
-
+        existing = next((r["response"] for r in self.responses if r["test"] == name), "")
+        if existing:
+            response.insert("1.0", existing)
         return response
 
     def save_response(self, test_name, widget):
@@ -777,7 +764,7 @@ class RNGApp:
             return
 
         # Save the newly submitted answer
-        self.save_response(name, answer)
+        self.save_response(name, response)
 
         messagebox.showinfo(
             "Response submitted",
@@ -788,29 +775,48 @@ class RNGApp:
         self.clear()
         case = PYTHON_CASES[self.stage_index]
         self.header(eyebrow=f"PYTHON CODE PATH  •  REQUIRED STAGE {self.stage_index + 1} OF 5",
-                    title=case["name"], subtitle="Read the generator description, inspect the sample, and record what you notice.")
+                    title=case["name"], subtitle="Read the generator and related test descriptions, inspect the code, and record what in the generator could cause the test to fail.")
         body = self.content_area()
         card = self.panel(body, padx=22, pady=20)
         card.pack(fill="x", pady=8)
         self.label(card, "Generator overview", font=self.heading_font).pack(anchor="w")
         self.label(card, case["generator"], bg=self.PANEL, fg=self.MUTED).pack(anchor="w", pady=(7, 14))
         self.label(card, "Python example", font=self.heading_font).pack(anchor="w")
-        code_box = tk.Text(card, height=13, wrap="none", bg="#0b1320", fg="#b8e7df",
-                           insertbackground=self.TEXT, relief="flat", padx=12, pady=10,
-                           font=("Consolas", 10))
-        code_box.pack(fill="x", pady=(8, 8))
+
+        # One row holding the code (left) and the related test (right)
+        row = tk.Frame(card, bg=self.PANEL)
+        row.pack(fill="x", pady=(8, 8))
+        row.columnconfigure(0, weight=1)   # code side stretches
+        row.columnconfigure(1, weight=0)   # test side keeps its own width
+
+        # ---- Left: code box + download button ----
+        left = tk.Frame(row, bg=self.PANEL)
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 14))
+
+        code_box = tk.Text(left, height=13, width=10, wrap="none", bg="#0b1320",
+                           fg="#b8e7df", insertbackground=self.TEXT, relief="flat",
+                           padx=12, pady=10, font=("Consolas", 10))
+        code_box.pack(fill="both", expand=True)
         code_box.insert("1.0", case["code"])
         code_box.configure(state="disabled")
-        self.button(card, "Download this .py sample", lambda: self.download_text(
-            case["code"], case["name"].lower().replace(" ", "_") + ".py")).pack(anchor="w")
-        # Show the explanation for the test associated with this generator
+
+        self.button(left, "Download this .py sample", lambda: self.download_text(
+            case["code"], case["name"].lower().replace(" ", "_") + ".py")
+        ).pack(anchor="w", pady=(8, 0))
+
+        # ---- Right: related NIST test ----
         test_name = case.get("explanation_test")
         if test_name:
-            tk.Button(
-                self.content_area,
-                text=f"Explain the {test_name}",
-                command=lambda name=test_name: self.show_test_explanation(name)
-            ).pack(pady=5)
+            right = self.panel(row, padx=15, pady=12)
+            right.grid(row=0, column=1, sticky="nsew")
+
+            self.label(right, "Related NIST test", font=self.heading_font,
+                       wraplength=240).pack(anchor="w", pady=(0, 8))
+
+            btn = self.button(right, f"ⓘ  {test_name}",
+                              lambda t=test_name: self.explain_test_by_name(t))
+            btn.configure(wraplength=220, justify="center")
+            btn.pack(anchor="w")
         response = self.add_response_box(card, case["name"])
         controls = tk.Frame(body, bg=self.BG)
         controls.pack(fill="x", pady=15)
@@ -969,6 +975,15 @@ class RNGApp:
         test = OPTIONAL_TESTS[index]
         self.themed_popup(test["name"], test["detail"])
 
+    def explain_test_by_name(self, test_name):
+        """Show the popup for a test looked up by its name."""
+        for test in ALL_TESTS:
+            if test["name"] == test_name:
+                self.themed_popup(test["name"], test["detail"])
+                return
+        messagebox.showwarning("Test not found",
+                                f"No explanation is available for: {test_name}")
+
     def run_bit_test(self, stream=None):
         # Use the supplied bitstream, or select one from the hardcoded list
         if stream is None:
@@ -1091,6 +1106,8 @@ class RNGApp:
             stream = file.read().strip()
             
         name = f"Bitstream {self.optional_index + 1}"
+        key = f"Optional Test {self.optional_index + 1}"
+
         self.header(eyebrow=f"BITSTREAM PATH  •  OPTIONAL STAGE {self.optional_index + 1} OF 6",
                     title=name, subtitle="Inspect the beginning of the sequence, download the complete stream, and run the test activities.")
         body = self.content_area()
@@ -1158,10 +1175,11 @@ class RNGApp:
         self.output_label.pack(fill="x", pady=(0, 8))
         self.output_label.insert("1.0", "Choose a test from the drop-down menu, then select RUN SELECTED TEST.")
         self.output_label.configure(state="disabled")
-        response = self.add_optional_response_box(card, name)
+        response = self.add_optional_response_box(card, key)
         controls = tk.Frame(body, bg=self.BG)
         controls.pack(fill="x", pady=15)
-        self.button(controls, "Save response", lambda: self.save_optional_response(name, response)).pack(side="left")
+        self.button(controls, "Save response",
+            lambda: self.save_response(key, response)).pack(side="left")
         if self.optional_index > 0:
             self.button(controls, "← Previous", self.previous_optional).pack(side="left", padx=8)
         next_text = (
