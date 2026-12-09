@@ -20,6 +20,7 @@ import math
 import time
 import threading
 import secrets
+import shutil
 from pathlib import Path
 import re
 import zipfile
@@ -671,6 +672,22 @@ class RNGApp:
             bg=self.PANEL, fg=self.MUTED).pack(anchor="w", pady=(8, 0))
         self.button(body, "Continue to NIST overview  →", self.show_nist, primary=True).pack(anchor="e", pady=18)
 
+    def download_document(self, filename):
+        """Save a copy of a document that sits next to this script."""
+        source = Path(__file__).with_name(filename)
+        if not source.is_file():
+            messagebox.showerror("File not found", f"Could not find:\n{source}")
+            return
+        path = filedialog.asksaveasfilename(
+            defaultextension=source.suffix, initialfile=source.name)
+        if not path:
+            return
+        try:
+            shutil.copyfile(source, path)
+            messagebox.showinfo("Download saved", f"Saved to:\n{path}")
+        except OSError as exc:
+            messagebox.showerror("Could not save file", str(exc))
+    
     def show_nist(self):
         self.clear()
         self.header(title="The NIST Statistical Test Suite",
@@ -743,6 +760,16 @@ class RNGApp:
             justify="left"
         )
         note.pack(anchor="w", fill="x")
+
+        self.label(right, "Optional:", font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(12, 0))
+        self.label(right,
+            "This is not required for the lab. If you want to experiment further on your own, "
+            "the guide below explains how to install and use the NIST test suite.",
+            fg=self.MUTED, wraplength=COL_WRAP).pack(anchor="w", pady=(2, 0))
+
+        self.button(right, "Download NIST setup guide (PDF)",
+                    lambda: self.download_document("NISTCodeExplanation.pdf")
+                    ).pack(anchor="w", pady=(12, 0))
 
         self.button(body, "Choose an analysis path  →", self.show_choice,
                     primary=True).pack(anchor="e", pady=8)
