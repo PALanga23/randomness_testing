@@ -6,7 +6,7 @@ This repository contains all the necessary materials to play the randomness test
     - If you want to run the NIST code suite, C will need to be installed
 - **PseudorandomNumbers** contains the generated random numbers to test with the NIST code suite.
 - **ECE576_LangaWheeler_FinalReport.pdf** The team's final report.
-- **LetsGetRandomAudioExplanation.mp3** The audio recording detailing how to run the game. [Stored Here] (https://github.com/PALanga23/randomness_testing/blob/main/LetsGetRandomAudioExplanation.mp3)
+- **LetsGetRandomAudioExplanation.mp3** The audio recording detailing how to run the game. (https://github.com/PALanga23/randomness_testing/blob/main/LetsGetRandomAudioExplanation.mp3)
 
 ### Prerequisites 
 If choosing to run the NIST test suite on the provided bitstreams, you will need a way to compile and run C code.
