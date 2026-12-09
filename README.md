@@ -8,9 +8,6 @@ This repository contains all the necessary materials to play the randomness test
 - **ECE576_LangaWheeler_FinalReport.pdf** The team's final report.
 - **LetsGetRandomAudioExplanation.mp3** The audio recording detailing how to run the game. (https://github.com/PALanga23/randomness_testing/blob/main/LetsGetRandomAudioExplanation.mp3)
 
-### Prerequisites 
-If choosing to run the NIST test suite on the provided bitstreams, you will need a way to compile and run C code.
-
 ### Running the learning app
 The interactive app (`LetsGetRandom.py`) requires Python 3 with `tkinter`. Its other third-party dependency is listed in `requirements.txt`. Keep `requirements.txt` and `nist_tests.py` in the same folder as the app. The flawed generators are built into the app.
 
