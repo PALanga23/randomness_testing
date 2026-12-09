@@ -1,27 +1,37 @@
 ## Randomness Testing Undergraduate Challenge
-This repository contains all the necessary materials to play the randomness testing challenge. This is an interactive lab where students analyze flawed random number genrators using statistical tests.
+This repository contains all the necessary materials to play the randomness testing challenge. Teams should write their analysis in a separate document and send it to the challenge managers (palanga@wpi.edu and/or bswheeler@wpi.edu) for review and grading. It is expected that the setup of the NIST test suite (as outlined in NISTCodeExplanation) will take ~5 minutes and that each trial/analysis will take 5-10 minutes depending on analysis type and familiarity with Python if applicable. Teams should first follow the NIST setup explanation document, then use the Guidelines document for necessary background information about each test. 
 
-### Requirements
-- Python 3.9 or newer, with Tkinter
-- Pillow: `pip install pillow`
+### The directory structure is as follows:
+- **Guidelines.pptx** Explains the format of the challenge and background information about each of the tests (may require downloading to view).
+- **NISTCodeExplanation** Explains how to utilize the NIST code suite to perform the tests on the provided pseudorandom numbers.
+- **PseudorandomNumbers** contains the generated random numbers to test with the NIST code suite.
 
-### How to run
-1. Clone or download the whole repository.
-2. Open a terminal in the repository's root folder (the app loads files from there).
-3. Run `python rng_learning_app_updated.py` (use `python3` on macOS or Linux).
+### Prerequisites 
+If choosing to run the NIST test suite on the provided bitstreams, you will need a way to compile and run C code.
 
-### How to complete the challenge
-1. Read **Guidelines.pptx** for background on the challenge and tests (this may require downloading, if viewing on remote repository).
-2. Follow the app and enter your analysis in the response boxes. Each analysis takes about 5 minutes.
-3. Click **Download all responses (.txt)** before closing the app.
-4. Email the file to palanga@wpi.edu and/or bswheeler@wpi.edu for grading.
+### Running the learning app
+The interactive app (`LetsGetRandom.py`) requires Python 3 with `tkinter`. Its other third-party dependency is listed in `requirements.txt`. Keep `requirements.txt` and `nist_tests.py` in the same folder as the app. The flawed generators are built into the app.
 
-**Note:** When reading results, a p-value below 0.01 fails a test. A pass does not prove a sequence is random.
+1. Open a terminal and go to that folder.
+2. Install the dependencies:
 
-### Repository contents
-- `rng_learning_app_updated.py`: The challenge app
-- `nist_tests.py`: Simplified, educational versions of the NIST tests (not official NIST code)
-- `Guidelines.pptx`: PowerPoint that discusses challenge format and test background. Start here.
-- `NISTCodeExplanation.pdf`: Optional NIST suite instructions for further learning. **Not required**
-- `Generators/`: Python code for the flawed generators
-- `PseudorandomNumbers/`: Bitstreams to test
+   ```
+   python -m pip install -r requirements.txt
+   ```
+
+3. Start the app:
+
+   ```
+   python LetsGetRandom.py
+   ```
+
+On macOS or Linux, you may need to use `python3` instead of `python`.
+
+**If installation fails with `externally-managed-environment`** (macOS or Linux), create and activate a virtual environment, then repeat steps 2 and 3:
+
+```
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+**If `tkinter` is missing,** it cannot be installed from `requirements.txt`. On Ubuntu or Debian, run `sudo apt install python3-tk`. With Homebrew Python on macOS, run `brew install python-tk`. On Windows, make sure "tcl/tk and IDLE" is selected in the Python installer.
