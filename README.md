@@ -4,6 +4,7 @@ This repository contains all the necessary materials to play the randomness test
 ### The directory structure is as follows:
 - **Guidelines.pptx** Explains the format of the challenge and background information about each of the tests (may require downloading to view).
 - **NISTCodeExplanation** Explains how to utilize the NIST code suite to perform the tests on the provided pseudorandom numbers.
+    - If you want to run the NIST code suite (optional), C will need to be installed
 - **PseudorandomNumbers** contains the generated random numbers to test with the NIST code suite.
 
 ### Prerequisites 
